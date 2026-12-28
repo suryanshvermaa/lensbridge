@@ -1,0 +1,122 @@
+using System;
+using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using QRCoder;
+using System.IO;
+
+namespace LensBridge;
+sealed class Session:IDisposable
+{
+    [DllImport("Bridge.dll")] static extern int publish(IntPtr ptr,int width,int height,int bytes);
+    [DllImport("Bridge.dll")] static extern int audio(byte[] data,int size);
+    const string Origin="https://app.lensbridge.invalid/";
+    const int Capacity=3840*2160*4;
+    readonly CoreWebView2 web;
+    readonly CoreWebView2SharedBuffer buffer;
+    readonly Action<string> status,stats;
+    readonly TaskCompletionSource<bool> ready=new(TaskCreationOptions.RunContinuationsAsynchronously);
+    TaskCompletionSource<string>? offer;
+    Pairing? pair;
+    bool disposed;
+    public static string[] Addresses => NetworkInterface.GetAllNetworkInterfaces()
+        .Where(x=>x.OperationalStatus==OperationalStatus.Up)
+        .SelectMany(x=>x.GetIPProperties().UnicastAddresses)
+        .Select(x=>x.Address).Where(x=>Pairing.Local(x)&&!IPAddress.IsLoopback(x))
+        .Select(x=>x.ToString()).Distinct().ToArray();
+
+    public Session(CoreWebView2 browser,Action<string> status,Action<string> stats){
+        web=browser;
+        this.status=status;this.stats=stats;
+        web.Settings.AreDefaultContextMenusEnabled=false;
+        web.Settings.AreDevToolsEnabled=false;
+        web.Settings.IsStatusBarEnabled=false;
+        web.SetVirtualHostNameToFolderMapping("app.lensbridge.invalid",Path.Combine(AppContext.BaseDirectory,"web"),CoreWebView2HostResourceAccessKind.Deny);
+        web.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=Origin+"receiver.html";
+        web.NewWindowRequested+=(_,e)=>e.Handled=true;
+        web.PermissionRequested+=(_,e)=>e.State=CoreWebView2PermissionState.Deny;
+        buffer=web.Environment.CreateSharedBuffer(Capacity);
+        web.NavigationCompleted+=(_,e)=>{
+            if(disposed)return;
+            if(e.IsSuccess) web.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadWrite,"{}");
+            else status("Receiver failed to load. Check WebView2.");
+        };
+        web.WebMessageReceived+=(_,e)=>{
+            if(disposed||e.Source!=Origin+"receiver.html")return;
+            try{Handle(e.WebMessageAsJson);}
+            catch(Exception ex){status("Receiver error · "+ex.GetType().Name);}
+        };
+        web.Navigate(Origin+"receiver.html");
+    }
+    void Send(object message)=>web.PostWebMessageAsJson(JsonSerializer.Serialize(message));
+    void Handle(string message){
+        if(message.Length>150000)return;
+        using var doc=JsonDocument.Parse(message);
+        var m=doc.RootElement;
+        string S(string name)=>m.GetProperty(name).GetString()!;
+        switch(S("type")){
+            case "ready":ready.TrySetResult(true);status("Receiver ready");break;
+            case "offer":offer?.TrySetResult(S("sdp"));break;
+            case "state":status(S("text"));break;
+            case "error":status(S("text"));offer?.TrySetException(new InvalidOperationException());break;
+            case "stats":stats(S("text"));break;
+            case "response":status(S("text"));break;
+            case "frame":
+                try{
+                    int w=m.GetProperty("w").GetInt32(),h=m.GetProperty("h").GetInt32();
+                    if(w is >0 and <=3840 && h is >0 and <=3840 && w*h*4<=Capacity)
+                        if(publish(buffer.Buffer,w,h,w*h*4)==0)status("Frame dropped");
+                } finally{Send(new{type="ack"});}
+                break;
+            case "pcm":
+                var data=Convert.FromBase64String(S("bytes"));
+                if(data.Length==4096)audio(data,data.Length);
+                break;
+        }
+    }
+    public Task Ready=>ready.Task;
+    public async Task Connect(string address,Action<byte[]?> show,Func<string,Task<bool>> approve){
+        Stop();
+        Pairing? current=null;
+        try{
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            if(disposed)return;
+            current=pair=new Pairing(IPAddress.Parse(address));
+            status("Scan within two minutes");
+            show(PngByteQRCodeHelper.GetQRCode(current.Code,QRCodeGenerator.ECCLevel.M,7));
+            var answer=await current.Exchange(approve,()=>{
+                offer=new(TaskCreationOptions.RunContinuationsAsynchronously);
+                Send(new{type="offer"});
+                return offer.Task;
+            });
+            if(pair==current)Send(new{type="answer",sdp=answer});
+        }catch(Exception ex){
+            if(!disposed && pair==current){
+                status("Pairing ended · "+ex.GetType().Name+". Check adapter and firewall.");
+                Send(new{type="stop"});
+            }
+        }finally{
+            if(!disposed && current==pair){show(null);pair=null;current?.Dispose();}
+        }
+    }
+    public void Control(string property,double value)=>Send(new{version=1,type="camera.control",
+        requestId=Guid.NewGuid().ToString("N"),payload=new{property,value}});
+    public void Transform(bool mirror,bool flip)=>Send(new{type="transform",mirror,flip});
+    public void Stop(){
+        var old=pair;pair=null;
+        old?.Dispose();
+        offer?.TrySetCanceled();
+        offer=null;
+        if(ready.Task.IsCompletedSuccessfully) Send(new{type="stop"});
+        status("Stopped");stats("");
+    }
+    public void Dispose(){
+        if(disposed)return;
+        disposed=true;
+        Stop();
+        buffer.Dispose();
+    }
+}

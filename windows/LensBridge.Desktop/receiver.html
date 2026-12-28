@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:">
+<style>
+*{margin:0;box-sizing:border-box}body{background:#0b1119;color:#a6b4c4;font:16px system-ui;display:grid;place-items:center;height:100vh}
+video,span{grid-area:1/1}video{width:100vw;height:100vh;object-fit:contain}
+</style>
+<span id="hint">Waiting for camera</span><video muted playsinline autoplay></video>
+<script>
+const host=chrome.webview, video=document.querySelector('video'), hint=document.querySelector('span')
+let pc, dc, memory, busy=false, context, processor, audioInput, timer, mirror=false, flip=false
+const send=(type,data={})=>host.postMessage({type,...data})
+host.addEventListener('sharedbufferreceived',event=>{memory=event.getBuffer();send('ready')})
+function closeStream(){
+ clearInterval(timer)
+ if(pc) pc.close()
+ pc=dc=null
+ if(context) context.close()
+ context=processor=audioInput=null
+ video.srcObject=null
+ hint.hidden=false
+}
+async function offer(){
+ closeStream()
+ const conn=pc=new RTCPeerConnection({iceServers:[]})
+ const trans=conn.addTransceiver('video',{direction:'recvonly'})
+ const avc=RTCRtpReceiver.getCapabilities('video').codecs.filter(c=>c.mimeType.toLowerCase()==='video/h264')
+ if(!avc.length) throw Error('H.264 unavailable')
+ trans.setCodecPreferences(avc)
+ conn.addTransceiver('audio',{direction:'recvonly'})
+ dc=conn.createDataChannel('controls')
+ dc.onmessage=e=>{if(typeof e.data==='string'&&e.data.length<4096)send('response',{text:e.data})}
+ conn.onconnectionstatechange=()=>{if(conn===pc)send('state',{text:conn.connectionState})}
+ conn.ontrack=e=>{
+  const stream=new MediaStream([e.track])
+  if(e.track.kind==='video'){
+   video.srcObject=stream
+   video.play().catch(()=>send('error',{text:'Preview blocked'}))
+   hint.hidden=true
+  }else{
+   context=new AudioContext({sampleRate:48000})
+   audioInput=context.createMediaStreamSource(stream)
+   processor=context.createScriptProcessor(1024,1,1)
+   processor.onaudioprocess=e=>{
+    if(!memory || !pc || pc.connectionState!=='connected')return
+    const chunk=e.inputBuffer.getChannelData(0)
+    const raw=new Uint8Array(chunk.buffer,chunk.byteOffset,chunk.byteLength)
+    send('pcm',{bytes:btoa(String.fromCharCode(...raw))})
+   }
+   audioInput.connect(processor);processor.connect(context.destination)
+   context.resume().catch(()=>send('error',{text:'Audio unavailable'}))
+  }
+ }
+ await conn.setLocalDescription(await conn.createOffer())
+ if(conn.iceGatheringState!=='complete') await new Promise((resolve,reject)=>{
+  const limit=setTimeout(()=>reject(Error('ICE timeout')),12000)
+  conn.onicegatheringstatechange=()=>{if(conn.iceGatheringState==='complete'){clearTimeout(limit);resolve()}}
+ })
+ if(pc!==conn)return
+ send('offer',{sdp:conn.localDescription.sdp})
+ let last
+ timer=setInterval(async()=>{
+  if(pc!==conn)return
+  for(const r of (await conn.getStats()).values()){
+   if(r.type!=='inbound-rtp'||r.kind!=='video')continue
+   const rate=last?8*(r.bytesReceived-last.bytesReceived)/(r.timestamp-last.timestamp)/1000:0
+   last=r
+   send('stats',{text:(r.frameWidth||0)+' × '+(r.frameHeight||0)+'   ·   '+(r.framesPerSecond||0)+' fps   ·   '+rate.toFixed(2)+' Mbps   ·   jitter '+Math.round(r.jitter*1000)+' ms   ·   '+r.packetsLost+' lost'})
+  }
+ },1000)
+}
+const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+function publish(){
+ video.requestVideoFrameCallback(publish)
+ const w=video.videoWidth,h=video.videoHeight
+ if(!memory||busy||!w||!h||w>3840||h>3840||w*h*4>memory.byteLength)return
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ ctx.setTransform(mirror?-1:1,0,0,flip?-1:1,mirror?w:0,flip?h:0)
+ ctx.drawImage(video,0,0)
+ const rgba=new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)
+ const out=new Uint32Array(memory,0,w*h)
+ for(let i=0;i<out.length;i++){const p=rgba[i];out[i]=(p&0xff00ff00)|((p&255)<<16)|((p>>16)&255)}
+ busy=true
+ send('frame',{w,h})
+}
+video.requestVideoFrameCallback(publish)
+host.addEventListener('message',async e=>{
+ const m=e.data
+ try{
+  if(m.type==='offer')await offer()
+  if(m.type==='answer')await pc.setRemoteDescription(m)
+  if(m.type==='ack')busy=false
+  if(m.type==='stop')closeStream()
+  if(m.type==='transform'){
+   mirror=m.mirror;flip=m.flip
+   video.style.transform='scale('+(mirror?-1:1)+','+(flip?-1:1)+')'
+  }
+  if(m.type==='camera.control'){
+   if(dc?.readyState!=='open')throw Error('Camera controls disconnected')
+   dc.send(JSON.stringify(m))
+  }
+ }catch(error){send('error',{text:error.message})}
+})
+</script>

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup>
+<TargetFramework>net10.0-windows</TargetFramework>
+<UseWindowsForms>true</UseWindowsForms>
+<PlatformTarget>x64</PlatformTarget>
+<OutputType>WinExe</OutputType>
+<ImplicitUsings>enable</ImplicitUsings>
+<Nullable>enable</Nullable>
+<AssemblyName>LensBridge</AssemblyName>
+</PropertyGroup>
+<ItemGroup>
+<Compile Include="../LensBridge.Receiver/*.cs" />
+<PackageReference Include="QRCoder" Version="1.8.0"/>
+<PackageReference Condition="'$(LocalWebView)'==''" Include="Microsoft.Web.WebView2" Version="1.0.2903.40"/>
+<Content Include="../LensBridge.Desktop/receiver.html" Link="web/receiver.html" CopyToOutputDirectory="PreserveNewest"/>
+<Content Include="../../build/Release/Bridge.dll" Link="Bridge.dll" CopyToOutputDirectory="PreserveNewest"/>
+</ItemGroup>
+<ItemGroup Condition="'$(LocalWebView)'!=''">
+<Reference Include="Microsoft.Web.WebView2.Core" HintPath="$(LocalWebView)\Microsoft.Web.WebView2.Core.dll"/>
+<Reference Include="Microsoft.Web.WebView2.WinForms" HintPath="$(LocalWebView)\Microsoft.Web.WebView2.WinForms.dll"/>
+<Content Include="$(LocalWebView)\runtimes\win-x64\native\WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest"/>
+</ItemGroup>
+</Project>
