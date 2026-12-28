@@ -7,8 +7,8 @@
 #include <cstdio>
 using Microsoft::WRL::ComPtr;
 #define CHECK(x) do{ HRESULT rc=(x);if(FAILED(rc)){printf("%s failed %08lx\n",#x,rc);return 1;}}while(0)
-int test(){
-    for(auto key:{lb::local,lb::camera}){
+int test(bool chart){
+    if(!chart)for(auto key:{lb::local,lb::camera}){
         lb::Channel channel;
         lb::Frame f;
         if(channel.connect(key,false) && channel.read(f)){
@@ -46,7 +46,8 @@ int test(){
     CHECK(MFGetAttributeSize(type.Get(),MF_MT_FRAME_SIZE,&w,&h));
     printf("NV12 %ux%u\n",w,h);
     if(w!=1280||h!=720)return 4;
-    std::jthread publish([](std::stop_token stop){
+    std::jthread publish;
+    if(!chart)publish=std::jthread([](std::stop_token stop){
         lb::Publisher stream;
         std::vector<unsigned> pixels(640*360);
         for(int i=0;i<300 && !stop.stop_requested();i++){
@@ -55,6 +56,7 @@ int test(){
             Sleep(33);
         }
     });
+    int chartFrames=0;
     int black=0,white=0,samples=0;
     LONGLONG last=-1;
     for(int n=0;n<70;n++){
@@ -70,20 +72,37 @@ int test(){
         BYTE* data;DWORD length;
         CHECK(buffer->Lock(&data,nullptr,&length));
         if(length>=w*h){black+=data[0]>=13 && data[0]<=19;white+=data[0]>=230;}
+        if(chart && length>=w*h){
+            // A portrait QR board is white on both ends, with a dark
+            // quiet surround outside the pillarboxed content.
+            int dark=0,light=0;
+            for(unsigned y=h/3;y<h*2/3;y+=3)
+                for(unsigned x=w/2-90;x<w/2+90;x+=3){
+                    dark+=data[y*w+x]<65;
+                    light+=data[y*w+x]>190;
+                }
+            chartFrames+=data[0]<65 && data[30*w+w/2]>190 && dark>200 && light>200;
+        }
         CHECK(buffer->Unlock());
         ++samples;
     }
     publish.request_stop();
     reader.Reset();
     CHECK(activation->ShutdownObject());
+    if(chart){
+        printf("frames=%d portrait QR matches=%d\n",samples,chartFrames);
+        return chartFrames>=20?0:7;
+    }
     printf("frames=%d black=%d white=%d\n",samples,black,white);
     return (samples>=50 && black>=10 && white>=10)?0:6;
 }
-int main(){
+int main(int argc,char** argv){
+    if(argc>1 && strcmp(argv[1],"--portrait-chart"))return 8;
     CHECK(CoInitializeEx(nullptr,COINIT_MULTITHREADED));
     CHECK(MFStartup(MF_VERSION));
-    int rc=test();
+    int rc=test(argc>1);
     MFShutdown();
     CoUninitialize();
     return rc;
 }
+
