@@ -36,3 +36,13 @@ try {await expired.Exchange(_=>Task.FromResult(true),()=>Task.FromResult(""));th
 catch(OperationCanceledException){}
 if(Pairing.Local(IPAddress.Parse("8.8.8.8"))) throw new Exception();
 Console.WriteLine("PASS TLS pin, rejected token, approval, framing, expiry, private adapter");
+const string host="a=candidate:1 1 udp 2122260223 host.local 56001 typ host generation 0\r\n";
+const string other="a=candidate:2 1 tcp 1500000000 other.local 9 typ host tcptype active\r\n";
+const string end="a=end-of-candidates\r\n";
+var sdp=host+other+end;
+var numeric=LocalOffer.WithAdapter(sdp,IPAddress.Parse("192.168.1.8"));
+if(numeric!=host+host.Replace("host.local","192.168.1.8").Replace("candidate:1","candidate:LB1")+other+end)
+    throw new Exception("Bad UDP candidate");
+foreach(var ip in new[]{IPAddress.Loopback,IPAddress.Parse("8.8.8.8"),IPAddress.IPv6Loopback})
+    if(LocalOffer.WithAdapter(sdp,ip)!=sdp)throw new Exception("Unexpected candidate");
+Console.WriteLine("PASS private UDP ICE alternative and preservation of original candidates");

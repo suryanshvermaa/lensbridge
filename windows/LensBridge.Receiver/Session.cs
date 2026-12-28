@@ -43,6 +43,8 @@ sealed class Session:IDisposable
     public int AudioBlocks {get; private set;}
     public static string[] Addresses => NetworkInterface.GetAllNetworkInterfaces()
         .Where(x=>x.OperationalStatus==OperationalStatus.Up)
+        .OrderByDescending(x=>x.GetIPProperties().GatewayAddresses.Any(g=>g.Address.AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork))
+        .ThenByDescending(x=>x.NetworkInterfaceType==NetworkInterfaceType.Wireless80211)
         .SelectMany(x=>x.GetIPProperties().UnicastAddresses)
         .Select(x=>x.Address).Where(x=>Pairing.Local(x)&&!IPAddress.IsLoopback(x))
         .Select(x=>x.ToString()).Distinct().ToArray();
@@ -118,13 +120,25 @@ sealed class Session:IDisposable
         try{
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
             if(disposed)return;
+#if EMULATOR_TEST
+            // The Android emulator routes 10.0.2.2 to the host's loopback.
+            current=pair=new Pairing(IPAddress.Loopback,300);
+            string code=current.Code.Replace("127.0.0.1","10.0.2.2");
+#else
             current=pair=new Pairing(IPAddress.Parse(address));
+            string code=current.Code;
             status("Scan within two minutes");
-            show(PngByteQRCodeHelper.GetQRCode(current.Code,QRCodeGenerator.ECCLevel.M,7));
-            var answer=await current.Exchange(approve,()=>{
+#endif
+            show(PngByteQRCodeHelper.GetQRCode(code,QRCodeGenerator.ECCLevel.M,7));
+            var answer=await current.Exchange(approve,async ()=>{
                 offer=new(TaskCreationOptions.RunContinuationsAsynchronously);
                 Send(new{type="offer"});
-                return offer.Task;
+                var sdp=await offer.Task;
+#if EMULATOR_TEST
+                address=Addresses.First();
+                Console.WriteLine($"mDNS={sdp.Contains(".local")} private adapter={address}");
+#endif
+                return LocalOffer.WithAdapter(sdp,IPAddress.Parse(address));
             });
             if(pair==current)Send(new{type="answer",sdp=answer});
         }catch(Exception ex){
@@ -157,6 +171,8 @@ sealed class Session:IDisposable
         buffer.Dispose();
     }
 }
+
+
 
 
 
