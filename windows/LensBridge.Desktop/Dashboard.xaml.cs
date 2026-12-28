@@ -49,7 +49,7 @@ public sealed partial class Dashboard:Window {
         Root.DataContext=model;
         Network.ItemsSource=Session.Addresses;
         Network.SelectedIndex=0;
-        Setting.ItemsSource=new[]{"zoom","torch","exposure","focus","autoFocus","aeLock","awbLock","stabilize","rotation","bitrate"};
+        Setting.ItemsSource=new[]{"zoom","torch","exposure","focus","autoFocus","aeLock","awbLock","stabilize","rotation","bitrate","iso","shutterUs","autoExposure","whiteBalance","mute"};
         Setting.SelectedIndex=0;
         monitor.Tick+=async (_,_)=>{
             if(session==null || (fallback.Selected==null && !fallback.Active))return;
@@ -112,6 +112,7 @@ public sealed partial class Dashboard:Window {
     void Stop(object sender,RoutedEventArgs e){Consent.IsOn=false;session?.Stop();ShowCode(null);}
     void Transform(object sender,RoutedEventArgs e)=>session?.Transform(Mirror.IsOn,Flip.IsOn);
 }
+
 
 
 

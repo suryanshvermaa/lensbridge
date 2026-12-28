@@ -137,6 +137,12 @@ class Transport(val factory:PeerConnectionFactory,val scope:CoroutineScope,
     override fun onAddStream(stream:MediaStream){}
     override fun onRemoveStream(stream:MediaStream){}
     override fun onRenegotiationNeeded(){}
+    fun telemetry(text:String){
+        val dc=channel ?: return
+        if(dc.state()!=DataChannel.State.OPEN || dc.bufferedAmount()>8192L)return
+        val info=JSONObject().put("version",1).put("type","camera.stats").put("text",text)
+        dc.send(DataChannel.Buffer(ByteBuffer.wrap(info.toString().encodeToByteArray()),false))
+    }
     fun close(){
         channel?.unregisterObserver()
         channel?.dispose()
@@ -144,3 +150,4 @@ class Transport(val factory:PeerConnectionFactory,val scope:CoroutineScope,
         pc.dispose()
     }
 }
+

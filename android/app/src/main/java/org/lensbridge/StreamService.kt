@@ -14,6 +14,7 @@ import com.google.zxing.qrcode.QRCodeReader
 object Studio {
     val status=MutableStateFlow("Ready")
     val active=MutableStateFlow<StreamService?>(null)
+    val metrics=MutableStateFlow("")
     val scanned=MutableStateFlow("")
     val egl by lazy { EglBase.create() }
     var initialized=false
@@ -29,6 +30,8 @@ class StreamService:Service() {
     private var capture:Capture?=null
     var track:VideoTrack?=null
     var scanning=false
+    private val count=java.util.concurrent.atomic.AtomicInteger()
+    private val meter=VideoSink {count.incrementAndGet()}
     private var lastScan=0L
     private val scanner=VideoSink { frame ->
         if(SystemClock.elapsedRealtime()-lastScan<400) return@VideoSink
@@ -72,12 +75,28 @@ class StreamService:Service() {
             source=src
             val video=f.createVideoTrack("phone",src)
             track=video
-            capture=Capture(this,mode,egl,src,::finish).also {it.start()}
+            capture=Capture(this,mode,egl,src,::finish)
+            capture!!.start()
             Studio.active.value=this
             if(scanning){
                 Studio.status.value="Point at the PC's QR code"
                 video.addSink(scanner)
             } else {
+                video.addSink(meter)
+                scope.launch {
+                    var previous=SystemClock.elapsedRealtime()
+                    while(isActive){
+                        delay(1000)
+                        val now=SystemClock.elapsedRealtime()
+                        val fps=count.getAndSet(0)*1000L/(now-previous).coerceAtLeast(1)
+                        previous=now
+                        val battery=getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                        val thermal=getSystemService(PowerManager::class.java).currentThermalStatus
+                        val m=capture?.mode ?: continue
+                        Studio.metrics.value="Camera ${m.id} · ${m.w} × ${m.h} · $fps fps · $battery% · thermal $thermal"
+                        transport?.telemetry(Studio.metrics.value)
+                    }
+                }
                 val invitation=Invitation(requireNotNull(intent.getStringExtra("code")))
                 if(mic){
                     val sound=f.createAudioSource(MediaConstraints())
@@ -95,12 +114,29 @@ class StreamService:Service() {
         }.onFailure {finish("Unable to start camera. Check permissions and format.")}
         return START_NOT_STICKY
     }
-    fun control(name:String,value:Double)=requireNotNull(capture).control(name,value)
+    fun switch(mode:Mode){
+        require(!scanning)
+        capture?.close()
+        capture=null
+        runCatching {
+            capture=Capture(this,mode,Studio.egl.eglBaseContext,requireNotNull(source),::finish)
+            capture!!.start()
+        }.onFailure {finish("Cannot switch camera. Choose another mode.")}
+    }
+    fun control(name:String,value:Double):Double {
+        if(name=="mute"){
+            require(value==1.0 || value==0.0)
+            check(requireNotNull(audio).setEnabled(value==0.0))
+            return value
+        }
+        return requireNotNull(capture).control(name,value)
+    }
     fun finish(message:String){Studio.status.value=message;stopSelf()}
     override fun onDestroy(){
         scope.cancel()
         Studio.active.value=null
-        track?.let { if(scanning) it.removeSink(scanner); MainActivity.preview?.let {view->it.removeSink(view)} }
+        track?.let { if(scanning) it.removeSink(scanner) else it.removeSink(meter); MainActivity.preview?.let {view->it.removeSink(view)} }
+        Studio.metrics.value=""
         transport?.close()
         capture?.close()
         track?.dispose()
@@ -112,3 +148,4 @@ class StreamService:Service() {
         super.onDestroy()
     }
 }
+

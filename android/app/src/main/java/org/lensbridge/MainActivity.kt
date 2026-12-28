@@ -66,6 +66,16 @@ class MainActivity:ComponentActivity(){
                             }}
                             Button(onClick={current.finish("Stopped")}){Text("Stop")}
                             if(!current.scanning){
+                                val metrics by Studio.metrics.collectAsState()
+                                Text(metrics)
+                                Box {
+                                    OutlinedButton(onClick={menu=true}){Text("Switch camera or resolution")}
+                                    DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                                        list.forEach{choice->DropdownMenuItem(text={Text(choice.toString())},onClick={
+                                            menu=false;mode=choice;current.switch(choice)
+                                        })}
+                                    }
+                                }
                                 Row {
                                     listOf("1×" to 1.0,"2×" to 2.0,"3×" to 3.0).forEach{(name,v)->
                                         TextButton(onClick={runCatching {current.control("zoom",v)}.onFailure {Studio.status.value="Zoom unavailable"}}){Text(name)}
@@ -101,3 +111,4 @@ class MainActivity:ComponentActivity(){
         }
     }
 }
+

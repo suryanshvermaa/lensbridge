@@ -32,6 +32,7 @@ sealed class Session:IDisposable
     readonly TaskCompletionSource<bool> ready=new(TaskCreationOptions.RunContinuationsAsynchronously);
     TaskCompletionSource<string>? offer;
     Pairing? pair;
+    string phoneStats="";
     bool disposed;
     public long LastVideo {get;private set;} = Environment.TickCount64;
     public unsafe void PublishFallback(byte[] pixels,int w,int h){
@@ -85,8 +86,18 @@ sealed class Session:IDisposable
             case "offer":offer?.TrySetResult(S("sdp"));break;
             case "state":status(S("text"));break;
             case "error":status(S("text"));offer?.TrySetException(new InvalidOperationException());break;
-            case "stats":stats(S("text"));break;
-            case "response":status(S("text"));break;
+            case "stats":stats(phoneStats+"Decoded · "+S("text"));break;
+            case "response":
+                using(var reply=JsonDocument.Parse(S("text"))){
+                    var root=reply.RootElement;
+                    if(root.GetProperty("version").GetInt32()!=1)break;
+                    if(root.GetProperty("type").GetString()=="camera.stats"){
+                        var text=root.GetProperty("text").GetString();
+                        if(text?.Length<160)phoneStats=text+"\n";
+                    }else if(root.GetProperty("type").GetString()=="camera.control.result")
+                        status(root.GetProperty("success").GetBoolean()?"Request accepted · "+root.GetProperty("appliedValue").ToString():"Unsupported setting or value");
+                }
+                break;
             case "frame":
                 try{
                     int w=m.GetProperty("w").GetInt32(),h=m.GetProperty("h").GetInt32();
@@ -134,7 +145,7 @@ sealed class Session:IDisposable
         offer?.TrySetCanceled();
         offer=null;
         if(ready.Task.IsCompletedSuccessfully) Send(new{type="stop"});
-        status("Stopped");stats("");
+        phoneStats="";status("Stopped");stats("");
     }
     public void Dispose(){
         if(disposed)return;
@@ -146,6 +157,7 @@ sealed class Session:IDisposable
         buffer.Dispose();
     }
 }
+
 
 
 

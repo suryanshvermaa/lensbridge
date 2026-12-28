@@ -39,9 +39,9 @@ class Dashboard:Form {
         void Stop(){session?.Stop();ShowCode(null);}
         Button("Pair phone",Pair);Button("Stop",Stop);
         var controls=new ComboBox{Width=225,DropDownStyle=ComboBoxStyle.DropDownList};
-        controls.Items.AddRange(["zoom","torch","exposure","focus","autoFocus","awbLock","aeLock","stabilize","rotation","bitrate"]);
+        controls.Items.AddRange(["zoom","torch","exposure","focus","autoFocus","awbLock","aeLock","stabilize","rotation","bitrate","iso","shutterUs","autoExposure","whiteBalance","mute"]);
         controls.SelectedIndex=0;
-        var value=new NumericUpDown{Width=225,DecimalPlaces=1,Minimum=-100,Maximum=360,Value=1};
+        var value=new NumericUpDown{Width=225,DecimalPlaces=1,Minimum=-100,Maximum=1000000,Value=1};
         side.Controls.Add(controls);side.Controls.Add(value);
         Button("Apply control",()=>session?.Control((string)controls.SelectedItem!,(double)value.Value));
         var mirror=new CheckBox{Text="Mirror",AutoSize=true};
@@ -90,4 +90,5 @@ class Dashboard:Form {
     }
     [STAThread] static void Main(){ApplicationConfiguration.Initialize();Application.Run(new Dashboard());}
 }
+
 
