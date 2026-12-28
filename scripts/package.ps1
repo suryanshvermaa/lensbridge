@@ -10,6 +10,7 @@ Copy-Item -LiteralPath $desktop -Destination "$stage/desktop" -Recurse
 Copy-Item 'windows/LensBridge.Installer/*.ps1','build/Release/LensCamera.dll','build/Release/camera.exe','build/obs-plugin/Release/lensbridge-obs.dll','LICENSE','THIRD_PARTY_NOTICES.md','README.md' -Destination $stage
 Copy-Item windows/LensBridge.VirtualCamera/LICENSE "$stage/VCamSample-LICENSE"
 Copy-Item docs "$stage/docs" -Recurse
+Copy-Item assets "$stage/assets" -Recurse
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Write-Zip([string]$name,[string]$source,[string[]]$items){
     $base=(Resolve-Path -LiteralPath $source).Path + '\'
@@ -36,3 +37,4 @@ if($Android){Copy-Item android/app/build/outputs/apk/debug/app-debug.apk out/Len
 Get-ChildItem out -File | Where-Object Extension -In '.apk','.zip','.msi' | Sort-Object Name | ForEach-Object {
     (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()+'  '+$_.Name
 } | Set-Content out/SHA256SUMS -Encoding ascii
+

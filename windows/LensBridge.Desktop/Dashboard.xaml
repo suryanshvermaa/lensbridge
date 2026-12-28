@@ -3,7 +3,7 @@
  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="290"/></Grid.ColumnDefinitions>
  <StackPanel Orientation="Horizontal" Spacing="20" Grid.ColumnSpan="2">
-  <FontIcon Glyph="&#xE714;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+  <Image Source="ms-appx:///assets/lensbridge.png" Width="36" Height="36"/>
   <TextBlock Text="LensBridge" Style="{ThemeResource TitleTextBlockStyle}"/>
   <TextBlock Text="{Binding State}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
  </StackPanel>
@@ -36,5 +36,6 @@
  </ScrollViewer>
  <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Stats}" TextWrapping="Wrap"/>
 </Grid></Window>
+
 
 

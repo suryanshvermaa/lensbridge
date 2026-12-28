@@ -28,7 +28,7 @@ public sealed partial class Dashboard:Window {
             Indicator.Text="";
         }
     }
-    readonly Forms.NotifyIcon tray=new(){Text="LensBridge",Icon=System.Drawing.SystemIcons.Application,ContextMenuStrip=new()};
+    readonly Forms.NotifyIcon tray=new(){Text="LensBridge",Icon=new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory,"LensBridge.ico"),32,32),ContextMenuStrip=new()};
     bool exiting;
     void SetupTray(){
         void Restore(){AppWindow.Show();Activate();}
@@ -45,6 +45,7 @@ public sealed partial class Dashboard:Window {
     }
     public Dashboard(){
         InitializeComponent();
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory,"LensBridge.ico"));
         SetupTray();
         Root.DataContext=model;
         Network.ItemsSource=Session.Addresses;
@@ -57,7 +58,7 @@ public sealed partial class Dashboard:Window {
             if(!fallback.Active && fallback.Selected!=null)Indicator.Text="Fallback armed";
             if(fallback.Selected==null && Consent.IsOn)Consent.IsOn=false;
         };
-        Closed+=async (_,_)=>{monitor.Stop();tray.Dispose();session?.Dispose();await fallback.Stop();};
+        Closed+=async (_,_)=>{monitor.Stop();tray.Icon?.Dispose();tray.Dispose();session?.Dispose();await fallback.Stop();};
         Root.Loaded+=async (_,_)=>{
             try{
                 await Preview.EnsureCoreWebView2Async();
@@ -112,6 +113,7 @@ public sealed partial class Dashboard:Window {
     void Stop(object sender,RoutedEventArgs e){Consent.IsOn=false;session?.Stop();ShowCode(null);}
     void Transform(object sender,RoutedEventArgs e)=>session?.Transform(Mirror.IsOn,Flip.IsOn);
 }
+
 
 
 

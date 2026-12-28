@@ -7,12 +7,12 @@ class Dashboard:Form {
     readonly ComboBox adapters=new(){Width=225,DropDownStyle=ComboBoxStyle.DropDownList};
     readonly Label state=new(){Width=235,Height=88,Text="Starting receiver…"};
     readonly Label stats=new(){Dock=DockStyle.Bottom,Height=40,TextAlign=ContentAlignment.MiddleLeft};
-    readonly NotifyIcon tray=new(){Icon=SystemIcons.Application,Text="LensBridge",ContextMenuStrip=new()};
+    readonly NotifyIcon tray=new(){Icon=new Icon(Path.Combine(AppContext.BaseDirectory,"LensBridge.ico"),32,32),Text="LensBridge",ContextMenuStrip=new()};
     readonly CheckBox background=new(){Text="Close to tray",AutoSize=true};
     Session? session;
     bool exiting;
     public Dashboard(){
-        Text="LensBridge"; Width=1110;Height=740;MinimumSize=new(820,660);
+        Icon=tray.Icon; Text="LensBridge"; Width=1110;Height=740;MinimumSize=new(820,660);
         BackColor=Color.FromArgb(14,21,31);ForeColor=Color.White;Font=new Font("Segoe UI",10);
         var side=new FlowLayoutPanel{Dock=DockStyle.Right,Width=270,Padding=new(12),AutoScroll=true,
             BackColor=Color.FromArgb(23,33,47),FlowDirection=FlowDirection.TopDown,WrapContents=false};
@@ -90,5 +90,6 @@ class Dashboard:Form {
     }
     [STAThread] static void Main(){ApplicationConfiguration.Initialize();Application.Run(new Dashboard());}
 }
+
 
 

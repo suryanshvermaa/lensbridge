@@ -17,6 +17,7 @@ $exe.SetAttribute('Id','DesktopExe')
 $shortcut=$manifest.CreateElement('Shortcut',$manifest.DocumentElement.NamespaceURI)
 $shortcut.SetAttribute('Id','StartMenu')
 $shortcut.SetAttribute('Name','LensBridge')
+$shortcut.SetAttribute('Icon','LensBridge.ico')
 $shortcut.SetAttribute('Directory','ProgramMenuFolder')
 $shortcut.SetAttribute('Advertise','yes')
 $shortcut.SetAttribute('WorkingDirectory','DesktopFiles')
@@ -46,4 +47,5 @@ try {
 & "$wix\smoke.exe" -nologo $msi
 if($LASTEXITCODE){throw 'Windows Installer validation failed'}
 Copy-Item -LiteralPath $msi -Destination out -Force
+
 
