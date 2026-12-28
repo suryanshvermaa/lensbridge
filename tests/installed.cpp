@@ -7,8 +7,9 @@
 #include <cstdio>
 using Microsoft::WRL::ComPtr;
 #define CHECK(x) do{ HRESULT rc=(x);if(FAILED(rc)){printf("%s failed %08lx\n",#x,rc);return 1;}}while(0)
-int test(bool chart){
-    if(!chart)for(auto key:{lb::local,lb::camera}){
+int test(bool chart,bool live){
+    const bool synthetic=!chart && !live;
+    if(synthetic)for(auto key:{lb::local,lb::camera}){
         lb::Channel channel;
         lb::Frame f;
         if(channel.connect(key,false) && channel.read(f)){
@@ -47,7 +48,7 @@ int test(bool chart){
     printf("NV12 %ux%u\n",w,h);
     if(w!=1280||h!=720)return 4;
     std::jthread publish;
-    if(!chart)publish=std::jthread([](std::stop_token stop){
+    if(synthetic)publish=std::jthread([](std::stop_token stop){
         lb::Publisher stream;
         std::vector<unsigned> pixels(640*360);
         for(int i=0;i<300 && !stop.stop_requested();i++){
@@ -57,6 +58,8 @@ int test(bool chart){
         }
     });
     int chartFrames=0;
+    int changes=0;
+    std::vector<BYTE> previous;
     int black=0,white=0,samples=0;
     LONGLONG last=-1;
     for(int n=0;n<70;n++){
@@ -71,6 +74,10 @@ int test(bool chart){
         CHECK(sample->ConvertToContiguousBuffer(&buffer));
         BYTE* data;DWORD length;
         CHECK(buffer->Lock(&data,nullptr,&length));
+        if(live && length>=w*h){
+            if(!previous.empty() && memcmp(previous.data(),data,w*h)!=0)++changes;
+            previous.assign(data,data+w*h);
+        }
         if(length>=w*h){black+=data[0]>=13 && data[0]<=19;white+=data[0]>=230;}
         if(chart && length>=w*h){
             // A portrait QR board is white on both ends, with a dark
@@ -89,6 +96,10 @@ int test(bool chart){
     publish.request_stop();
     reader.Reset();
     CHECK(activation->ShutdownObject());
+    if(live){
+        printf("Live samples=%d changed frames=%d\n",samples,changes);
+        return samples>=50 && changes>0?0:9;
+    }
     if(chart){
         printf("frames=%d portrait QR matches=%d\n",samples,chartFrames);
         return chartFrames>=20?0:7;
@@ -97,10 +108,12 @@ int test(bool chart){
     return (samples>=50 && black>=10 && white>=10)?0:6;
 }
 int main(int argc,char** argv){
-    if(argc>1 && strcmp(argv[1],"--portrait-chart"))return 8;
+    const bool chart=argc==2 && !strcmp(argv[1],"--portrait-chart");
+    const bool live=argc==2 && !strcmp(argv[1],"--live");
+    if(argc>1 && !chart && !live)return 8;
     CHECK(CoInitializeEx(nullptr,COINIT_MULTITHREADED));
     CHECK(MFStartup(MF_VERSION));
-    int rc=test(argc>1);
+    int rc=test(chart,live);
     MFShutdown();
     CoUninitialize();
     return rc;
