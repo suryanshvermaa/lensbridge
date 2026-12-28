@@ -8,6 +8,9 @@ using Microsoft.Web.WebView2.Core;
 using QRCoder;
 using System.IO;
 
+#if WINDOWS10_0_26100_0_OR_GREATER
+using WinRT;
+#endif
 namespace LensBridge;
 sealed class Session:IDisposable
 {
@@ -16,6 +19,14 @@ sealed class Session:IDisposable
     const string Origin="https://app.lensbridge.invalid/";
     const int Capacity=3840*2160*4;
     readonly CoreWebView2 web;
+#if WINDOWS10_0_26100_0_OR_GREATER
+    [ComImport, Guid("5b0d3235-4dba-4d44-865e-8f1d0e4fd04d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMemoryBufferByteAccess {void GetBuffer(out IntPtr ptr,out uint capacity);}
+    readonly Windows.Foundation.IMemoryBufferReference reference;
+    readonly IntPtr pixels;
+#else
+    IntPtr pixels=>buffer.Buffer;
+#endif
     readonly CoreWebView2SharedBuffer buffer;
     readonly Action<string> status,stats;
     readonly TaskCompletionSource<bool> ready=new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -46,6 +57,11 @@ sealed class Session:IDisposable
         web.NewWindowRequested+=(_,e)=>e.Handled=true;
         web.PermissionRequested+=(_,e)=>e.State=CoreWebView2PermissionState.Deny;
         buffer=web.Environment.CreateSharedBuffer(Capacity);
+#if WINDOWS10_0_26100_0_OR_GREATER
+        reference=buffer.Buffer;
+        reference.As<IMemoryBufferByteAccess>().GetBuffer(out pixels,out var capacity);
+        if(capacity<Capacity)throw new InvalidOperationException("Small shared buffer");
+#endif
         web.NavigationCompleted+=(_,e)=>{
             if(disposed)return;
             if(e.IsSuccess) web.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadWrite,"{}");
@@ -75,7 +91,7 @@ sealed class Session:IDisposable
                 try{
                     int w=m.GetProperty("w").GetInt32(),h=m.GetProperty("h").GetInt32();
                     if(w is >0 and <=3840 && h is >0 and <=3840 && w*h*4<=Capacity)
-                        if(publish(buffer.Buffer,w,h,w*h*4)==0)status("Frame dropped");else {Frames++;LastVideo=Environment.TickCount64;}
+                        if(publish(pixels,w,h,w*h*4)==0)status("Frame dropped");else {Frames++;LastVideo=Environment.TickCount64;}
                 } finally{Send(new{type="ack"});}
                 break;
             case "pcm":
@@ -124,8 +140,12 @@ sealed class Session:IDisposable
         if(disposed)return;
         disposed=true;
         Stop();
+#if WINDOWS10_0_26100_0_OR_GREATER
+        reference.Dispose();
+#endif
         buffer.Dispose();
     }
 }
+
 
 

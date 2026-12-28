@@ -62,9 +62,22 @@ public sealed partial class Dashboard:Window {
             try{
                 await Preview.EnsureCoreWebView2Async();
                 session??=new Session(Preview.CoreWebView2,s=>model.State=s,s=>model.Stats=s);
+                if(Environment.GetCommandLineArgs().Contains("--smoke")){
+                    await session.Ready.WaitAsync(TimeSpan.FromSeconds(12));
+                    var result=await Preview.ExecuteScriptAsync("typeof RTCPeerConnection + ':' + memory.byteLength");
+                    if(result!="\"function:33177600\"")throw new Exception(result);
+                    Close();
+                    return;
+                }
                 Backup.ItemsSource=await Fallback.Devices();
                 monitor.Start();
-            }catch(Exception e){model.State=e.Message;}
+            }catch(Exception e){
+                model.State=e.Message;
+                if(Environment.GetCommandLineArgs().Contains("--smoke")){
+                    File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"smoke.log"),e.ToString());
+                    Environment.ExitCode=1;Close();
+                }
+            }
         };
     }
     void ShowCode(byte[]? bytes){
@@ -89,5 +102,6 @@ public sealed partial class Dashboard:Window {
     void Stop(object sender,RoutedEventArgs e){Consent.IsOn=false;session?.Stop();ShowCode(null);}
     void Transform(object sender,RoutedEventArgs e)=>session?.Transform(Mirror.IsOn,Flip.IsOn);
 }
+
 
 
