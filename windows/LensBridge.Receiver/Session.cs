@@ -22,6 +22,8 @@ sealed class Session:IDisposable
     TaskCompletionSource<string>? offer;
     Pairing? pair;
     bool disposed;
+    public int Frames {get; private set;}
+    public int AudioBlocks {get; private set;}
     public static string[] Addresses => NetworkInterface.GetAllNetworkInterfaces()
         .Where(x=>x.OperationalStatus==OperationalStatus.Up)
         .SelectMany(x=>x.GetIPProperties().UnicastAddresses)
@@ -68,12 +70,12 @@ sealed class Session:IDisposable
                 try{
                     int w=m.GetProperty("w").GetInt32(),h=m.GetProperty("h").GetInt32();
                     if(w is >0 and <=3840 && h is >0 and <=3840 && w*h*4<=Capacity)
-                        if(publish(buffer.Buffer,w,h,w*h*4)==0)status("Frame dropped");
+                        if(publish(buffer.Buffer,w,h,w*h*4)==0)status("Frame dropped");else Frames++;
                 } finally{Send(new{type="ack"});}
                 break;
             case "pcm":
                 var data=Convert.FromBase64String(S("bytes"));
-                if(data.Length==4096)audio(data,data.Length);
+                if(data.Length==4096 && audio(data,data.Length)!=0)AudioBlocks++;
                 break;
         }
     }
@@ -120,3 +122,4 @@ sealed class Session:IDisposable
         buffer.Dispose();
     }
 }
+

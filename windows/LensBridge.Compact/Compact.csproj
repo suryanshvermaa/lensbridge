@@ -20,4 +20,11 @@
 <Reference Include="Microsoft.Web.WebView2.WinForms" HintPath="$(LocalWebView)\Microsoft.Web.WebView2.WinForms.dll"/>
 <Content Include="$(LocalWebView)\runtimes\win-x64\native\WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest"/>
 </ItemGroup>
+<PropertyGroup Condition="'$(Integration)'=='true'">
+<DefineConstants>$(DefineConstants);INTEGRATION</DefineConstants>
+</PropertyGroup>
+<ItemGroup Condition="'$(Integration)'=='true'">
+<Content Include="../../tests/loopback.js" Link="loopback.js" CopyToOutputDirectory="PreserveNewest"/>
+</ItemGroup>
 </Project>
+

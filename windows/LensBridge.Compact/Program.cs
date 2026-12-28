@@ -73,6 +73,16 @@ class Dashboard:Form {
             if(smoke){
                 var result=await web.ExecuteScriptAsync("typeof RTCPeerConnection + ':' + memory.byteLength");
                 if(result!="\"function:33177600\"")throw new Exception(result);
+#if INTEGRATION
+                await web.ExecuteScriptAsync(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"loopback.js")));
+                for(int i=0;i<100;i++){
+                    await Task.Delay(200);
+                    if(await web.ExecuteScriptAsync("dc?.readyState")=="\"open\"")session.Control("zoom",2);
+                    var current=await web.ExecuteScriptAsync("window.testState");
+                    if(current=="\"zoom\"" && session.Frames>=45 && session.AudioBlocks>=20)break;
+                    if(i==99)throw new Exception($"{current} {session.Frames} frames {session.AudioBlocks} blocks {state.Text} {stats.Text}");
+                }
+#endif
             }
         }catch(Exception ex){state.Text=ex.Message;Environment.ExitCode=1;
             if(smoke)File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"smoke.log"),ex.ToString());}
@@ -80,3 +90,4 @@ class Dashboard:Form {
     }
     [STAThread] static void Main(){ApplicationConfiguration.Initialize();Application.Run(new Dashboard());}
 }
+
