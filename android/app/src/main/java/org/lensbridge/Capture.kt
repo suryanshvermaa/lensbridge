@@ -1,0 +1,114 @@
+package org.lensbridge
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.SurfaceTexture
+import android.hardware.camera2.*
+import android.hardware.camera2.CameraCharacteristics as C
+import android.hardware.camera2.CaptureRequest as R
+import android.media.MediaCodecList
+import android.os.*
+import android.util.Range
+import android.view.Surface
+import org.webrtc.*
+
+data class Mode(val id:String,val w:Int,val h:Int,val rate:Range<Int>,val front:Boolean) {
+    override fun toString()="${if(front) "Front" else "Rear"} $id · $w × $h · $rate fps"
+}
+fun modes(context:Context):List<Mode> {
+    val manager=context.getSystemService(CameraManager::class.java)
+    val encoders=MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter {
+        it.isEncoder && it.isHardwareAccelerated && "video/avc" in it.supportedTypes
+    }.map { it.getCapabilitiesForType("video/avc").videoCapabilities }
+    return manager.cameraIdList.flatMap { id ->
+        val c=manager.getCameraCharacteristics(id)
+        val map=c[C.SCALER_STREAM_CONFIGURATION_MAP] ?: return@flatMap emptyList()
+        val result=mutableListOf<Mode>()
+        for(size in map.getOutputSizes(SurfaceTexture::class.java).orEmpty()){
+            val (w,h)=size.width to size.height
+            if(w.toLong()*h>3840L*2160 || w>3840 || h>3840) continue
+            val duration=map.getOutputMinFrameDuration(SurfaceTexture::class.java,size)
+            for(rate in c[C.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES].orEmpty()){
+                if(rate.upper !in listOf(15,24,25,30,50,60) || duration*rate.upper>1_010_000_000L) continue
+                if(encoders.any { it.areSizeAndRateSupported(w,h,rate.upper.toDouble()) })
+                    result+=Mode(id,w,h,rate,c[C.LENS_FACING]==C.LENS_FACING_FRONT)
+            }
+        }
+        result
+    }.sortedBy { kotlin.math.abs(it.w-1280)+kotlin.math.abs(it.h-720)+kotlin.math.abs(it.rate.upper-30)*50+(if(it.front) 1 else 0) }
+}
+
+class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:VideoSource,val fail:(String)->Unit) {
+    private val helper=SurfaceTextureHelper.create("Camera",egl)
+    private val manager=context.getSystemService(CameraManager::class.java)
+    private val c=manager.getCameraCharacteristics(mode.id)
+    private val surface=Surface(helper.surfaceTexture)
+    private var device:CameraDevice?=null
+    private var session:CameraCaptureSession?=null
+    private var request:R.Builder?=null
+    private var closed=false
+    var rotation=c[C.SENSOR_ORIENTATION] ?: 0
+    @SuppressLint("MissingPermission")
+    fun start(){
+        helper.setTextureSize(mode.w,mode.h)
+        helper.setFrameRotation(rotation)
+        helper.startListening { source.capturerObserver.onFrameCaptured(it) }
+        manager.openCamera(mode.id,object:CameraDevice.StateCallback(){
+            override fun onOpened(cam:CameraDevice){
+                if(closed){ cam.close(); return }
+                device=cam
+                runCatching {
+                    request=cam.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
+                        addTarget(surface)
+                        set(R.CONTROL_AE_TARGET_FPS_RANGE,mode.rate)
+                    }
+                    cam.createCaptureSession(listOf(surface),object:CameraCaptureSession.StateCallback(){
+                        override fun onConfigured(s:CameraCaptureSession){
+                            if(closed){s.close();return}
+                            session=s
+                            runCatching { applyRequest(); source.capturerObserver.onCapturerStarted(true) }
+                                .onFailure { fail("Capture failed. Try another format.") }
+                        }
+                        override fun onConfigureFailed(s:CameraCaptureSession)=fail("Unsupported stream combination")
+                    },Handler(Looper.getMainLooper()))
+                }.onFailure { fail("Camera unavailable") }
+            }
+            override fun onDisconnected(cam:CameraDevice){cam.close();if(!closed) fail("Camera interrupted")}
+            override fun onError(cam:CameraDevice,error:Int){cam.close();if(!closed) fail("Camera error $error. Close other camera apps.")}
+        },Handler(Looper.getMainLooper()))
+    }
+    private fun applyRequest(){requireNotNull(session).setRepeatingRequest(requireNotNull(request).build(),null,null)}
+    fun control(key:String,value:Double):Double {
+        require(value.isFinite())
+        val req=requireNotNull(request)
+        fun integer():Int {require(value==value.toInt().toDouble());return value.toInt()}
+        fun flag():Boolean {require(integer() in 0..1);return value==1.0}
+        when(key){
+            "torch"->{require(c[C.FLASH_INFO_AVAILABLE]==true);req.set(R.FLASH_MODE,if(flag()) R.FLASH_MODE_TORCH else R.FLASH_MODE_OFF)}
+            "zoom"->{require(Build.VERSION.SDK_INT>=30 && c[C.CONTROL_ZOOM_RATIO_RANGE]?.contains(value.toFloat())==true);req.set(R.CONTROL_ZOOM_RATIO,value.toFloat())}
+            "exposure"->{require(c[C.CONTROL_AE_COMPENSATION_RANGE]?.contains(integer())==true);req.set(R.CONTROL_AE_EXPOSURE_COMPENSATION,integer())}
+            "focus"->{
+                require(value in 0.0..(c[C.LENS_INFO_MINIMUM_FOCUS_DISTANCE] ?: 0f).toDouble() && c[C.LENS_INFO_MINIMUM_FOCUS_DISTANCE]!=0f)
+                req.set(R.CONTROL_AF_MODE,R.CONTROL_AF_MODE_OFF);req.set(R.LENS_FOCUS_DISTANCE,value.toFloat())
+            }
+            "autoFocus"->{require(c[C.CONTROL_AF_AVAILABLE_MODES]?.contains(R.CONTROL_AF_MODE_CONTINUOUS_VIDEO)==true);req.set(R.CONTROL_AF_MODE,R.CONTROL_AF_MODE_CONTINUOUS_VIDEO)}
+            "aeLock"->{require(c[C.CONTROL_AE_LOCK_AVAILABLE]==true);req.set(R.CONTROL_AE_LOCK,flag())}
+            "awbLock"->{require(c[C.CONTROL_AWB_LOCK_AVAILABLE]==true);req.set(R.CONTROL_AWB_LOCK,flag())}
+            "stabilize"->{val v=integer();require(v in 0..1 && c[C.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES]?.contains(v)==true);req.set(R.CONTROL_VIDEO_STABILIZATION_MODE,v)}
+            "rotation"->{require(integer() in listOf(0,90,180,270));rotation=integer();helper.setFrameRotation(rotation);return value}
+            else->error("Unsupported control")
+        }
+        applyRequest()
+        return value
+    }
+    fun close(){
+        closed=true
+        session?.close()
+        device?.close()
+        helper.stopListening()
+        source.capturerObserver.onCapturerStopped()
+        surface.release()
+        helper.dispose()
+    }
+}
+
