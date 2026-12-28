@@ -22,6 +22,9 @@
    <ComboBox Header="Wi-Fi or USB adapter" x:Name="Network" HorizontalAlignment="Stretch"/>
    <Button Content="Pair phone" Style="{ThemeResource AccentButtonStyle}" Click="Pair" HorizontalAlignment="Stretch"/>
    <Button Content="Stop" Click="Stop" HorizontalAlignment="Stretch"/>
+   <ComboBox x:Name="Backup" Header="Physical camera if phone drops" DisplayMemberPath="Name" HorizontalAlignment="Stretch"/>
+   <ToggleSwitch x:Name="Consent" Header="Allow fallback until stopped" Toggled="Authorize"/>
+   <TextBlock x:Name="Indicator" TextWrapping="Wrap"/>
    <TextBlock Text="Camera controls" Style="{ThemeResource SubtitleTextBlockStyle}"/>
    <ComboBox x:Name="Setting" HorizontalAlignment="Stretch"/>
    <NumberBox x:Name="Value" Header="Value" Value="1" SmallChange="0.1" SpinButtonPlacementMode="Inline"/>
@@ -32,3 +35,4 @@
  </ScrollViewer>
  <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Stats}" TextWrapping="Wrap"/>
 </Grid></Window>
+

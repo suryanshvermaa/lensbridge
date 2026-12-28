@@ -14,6 +14,19 @@ sealed class DashboardModel:INotifyPropertyChanged {
 public sealed partial class Dashboard:Window {
     readonly DashboardModel model=new();
     Session? session;
+    readonly Fallback fallback=new();
+    readonly DispatcherTimer monitor=new(){Interval=TimeSpan.FromMilliseconds(33)};
+    void Authorize(object sender,RoutedEventArgs e){
+        Backup.IsEnabled=!Consent.IsOn;
+        if(Consent.IsOn && Backup.SelectedItem is Windows.Devices.Enumeration.DeviceInformation d){
+            fallback.Selected=d.Id;
+            Indicator.Text="Fallback armed";
+        }else{
+            Consent.IsOn=false;
+            fallback.Selected=null;
+            Indicator.Text="";
+        }
+    }
     public Dashboard(){
         InitializeComponent();
         Root.DataContext=model;
@@ -21,11 +34,19 @@ public sealed partial class Dashboard:Window {
         Network.SelectedIndex=0;
         Setting.ItemsSource=new[]{"zoom","torch","exposure","focus","autoFocus","aeLock","awbLock","stabilize","rotation","bitrate"};
         Setting.SelectedIndex=0;
-        Closed+=(_,_)=>session?.Dispose();
+        monitor.Tick+=async (_,_)=>{
+            if(session==null || (fallback.Selected==null && !fallback.Active))return;
+            await fallback.Update(session,s=>Indicator.Text=s);
+            if(!fallback.Active && fallback.Selected!=null)Indicator.Text="Fallback armed";
+            if(fallback.Selected==null && Consent.IsOn)Consent.IsOn=false;
+        };
+        Closed+=async (_,_)=>{monitor.Stop();session?.Dispose();await fallback.Stop();};
         Root.Loaded+=async (_,_)=>{
             try{
                 await Preview.EnsureCoreWebView2Async();
                 session??=new Session(Preview.CoreWebView2,s=>model.State=s,s=>model.Stats=s);
+                Backup.ItemsSource=await Fallback.Devices();
+                monitor.Start();
             }catch(Exception e){model.State=e.Message;}
         };
     }
@@ -48,6 +69,7 @@ public sealed partial class Dashboard:Window {
     void Apply(object sender,RoutedEventArgs e){
         if(Setting.SelectedItem is string property && double.IsFinite(Value.Value)) session?.Control(property,Value.Value);
     }
-    void Stop(object sender,RoutedEventArgs e){session?.Stop();ShowCode(null);}
+    void Stop(object sender,RoutedEventArgs e){Consent.IsOn=false;session?.Stop();ShowCode(null);}
     void Transform(object sender,RoutedEventArgs e)=>session?.Transform(Mirror.IsOn,Flip.IsOn);
 }
+

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup>
 <TargetFramework>net10.0-windows</TargetFramework>
+<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 <UseWindowsForms>true</UseWindowsForms>
 <PlatformTarget>x64</PlatformTarget>
 <OutputType>WinExe</OutputType>
@@ -27,4 +28,5 @@
 <Content Include="../../tests/loopback.js" Link="loopback.js" CopyToOutputDirectory="PreserveNewest"/>
 </ItemGroup>
 </Project>
+
 
