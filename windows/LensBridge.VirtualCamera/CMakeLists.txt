@@ -1,0 +1,15 @@
+set(wil "${PROJECT_SOURCE_DIR}/.deps/include")
+if(NOT EXISTS "${wil}/wil/result.h")
+ file(DOWNLOAD https://api.nuget.org/v3-flatcontainer/microsoft.windows.implementationlibrary/1.0.260126.7/microsoft.windows.implementationlibrary.1.0.260126.7.nupkg
+   "${CMAKE_BINARY_DIR}/wil.zip" EXPECTED_HASH SHA256=7D67BC71DD0EDC342DB44EA0334AC9B6A1776514F81694B0B5B3C7AC9D608E42)
+ file(ARCHIVE_EXTRACT INPUT "${CMAKE_BINARY_DIR}/wil.zip" DESTINATION "${CMAKE_BINARY_DIR}/wil")
+ set(wil "${CMAKE_BINARY_DIR}/wil/include")
+endif()
+add_library(LensCamera SHARED Activator.cpp MediaStream.cpp MediaSource.cpp FrameGenerator.cpp
+ MFTools.cpp Tools.cpp EnumNames.cpp WinTrace.cpp dllmain.cpp VCamSampleSource.def)
+target_include_directories(LensCamera PRIVATE "${wil}")
+target_precompile_headers(LensCamera PRIVATE pch.h)
+target_link_libraries(LensCamera PRIVATE windowsapp mfplat mf mfuuid d2d1 dwrite windowscodecs shlwapi propsys strmiids)
+add_executable(camera camera.cpp)
+target_link_libraries(camera PRIVATE mfsensorgroup mfplat mf mfuuid)
+set_target_properties(camera LensCamera PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
