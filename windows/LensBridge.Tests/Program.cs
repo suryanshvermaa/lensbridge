@@ -46,3 +46,12 @@ if(numeric!=host+host.Replace("host.local","192.168.1.8").Replace("candidate:1",
 foreach(var ip in new[]{IPAddress.Loopback,IPAddress.Parse("8.8.8.8"),IPAddress.IPv6Loopback})
     if(LocalOffer.WithAdapter(sdp,ip)!=sdp)throw new Exception("Unexpected candidate");
 Console.WriteLine("PASS private UDP ICE alternative and preservation of original candidates");
+var upstream=host.Replace("host.local","100.64.1.2");
+var hotspot=IPAddress.Parse("10.245.104.108");
+var expected=upstream+host.Replace("host.local",hotspot.ToString()).Replace("candidate:1","candidate:LB1")+other+end;
+if(LocalOffer.WithAdapter(upstream+other+end,hotspot,true)!=expected ||
+   LocalOffer.WithAdapter(upstream,hotspot)!=upstream ||
+   LocalOffer.WithAdapter(upstream,IPAddress.Loopback,true)!=upstream ||
+   LocalOffer.WithAdapter(upstream,IPAddress.Parse("8.8.8.8"),true)!=upstream)
+    throw new Exception("Incorrect tethered phone candidate");
+Console.WriteLine("PASS hotspot UDP alternative restricted to approved private peer");

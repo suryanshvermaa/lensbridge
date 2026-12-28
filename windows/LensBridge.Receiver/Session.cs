@@ -142,7 +142,12 @@ sealed class Session:IDisposable
             status("Scan within two minutes");
 #endif
             show(PngByteQRCodeHelper.GetQRCode(code,QRCodeGenerator.ECCLevel.M,7));
-            var answer=await current.Exchange(approve,async ()=>{
+            IPAddress? phone=null;
+            var answer=await current.Exchange(async remote=>{
+                if(!await approve(remote))return false;
+                phone=IPAddress.Parse(remote);
+                return true;
+            },async ()=>{
                 offer=new(TaskCreationOptions.RunContinuationsAsynchronously);
                 Send(new{type="offer"});
                 var sdp=await offer.Task;
@@ -152,7 +157,10 @@ sealed class Session:IDisposable
 #endif
                 return LocalOffer.WithAdapter(sdp,IPAddress.Parse(address));
             });
-            if(pair==current)Send(new{type="answer",sdp=answer});
+            // A tethering phone may advertise only its upstream interface.
+            // Also try its host UDP ports on the approved TLS peer address.
+            if(pair==current && phone!=null)
+                Send(new{type="answer",sdp=LocalOffer.WithAdapter(answer,phone,fromPhone:true)});
         }catch(Exception ex){
             if(!disposed && pair==current){
                 status("Pairing ended · "+ex.GetType().Name+". Check adapter and firewall.");
