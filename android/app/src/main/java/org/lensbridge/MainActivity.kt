@@ -46,12 +46,15 @@ class MainActivity:ComponentActivity(){
                     val service by Studio.active.collectAsState()
                     val status by Studio.status.collectAsState()
                     val code by Studio.scanned.collectAsState()
-                    val list=remember {runCatching {modes(this)}.getOrDefault(emptyList())}
+                    val list=remember {runCatching {modes(this)}.onFailure {android.util.Log.e("LensBridge","Capability query failed",it)}.getOrDefault(emptyList())}
                     var mode by remember {mutableStateOf(list.firstOrNull())}
                     var mic by remember {mutableStateOf(false)}
                     var menu by remember {mutableStateOf(false)}
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-                        Text("LensBridge",style=MaterialTheme.typography.headlineLarge)
+                        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_lensbridge),null,Modifier.size(48.dp))
+                            Text("LensBridge",style=MaterialTheme.typography.headlineLarge)
+                        }
                         Text(status,color=MaterialTheme.colorScheme.primary)
                         val current=service
                         if(current!=null){
@@ -87,7 +90,7 @@ class MainActivity:ComponentActivity(){
                                         .onFailure {Studio.status.value="Flash unavailable"}
                                 }){Text(if(light)"Torch off" else "Torch on")}
                             }
-                        } else if(mode==null) Text("No compatible Camera2 and hardware AVC mode found.")
+                        } else if(mode==null) Text("No compatible Camera2 and AVC mode found.")
                         else {
                             Text("Connect over the same Wi-Fi or turn on USB tethering. Select the matching adapter on Windows.")
                             Button(onClick={start(list.firstOrNull{!it.front} ?: mode!!,null,false)},modifier=Modifier.fillMaxWidth()){Text("Scan QR code")}
@@ -111,4 +114,6 @@ class MainActivity:ComponentActivity(){
         }
     }
 }
+
+
 

@@ -12,14 +12,15 @@ import android.util.Range
 import android.view.Surface
 import org.webrtc.*
 
-data class Mode(val id:String,val w:Int,val h:Int,val rate:Range<Int>,val front:Boolean) {
-    override fun toString()="${if(front) "Front" else "Rear"} $id · $w × $h · $rate fps"
+data class Mode(val id:String,val w:Int,val h:Int,val rate:Range<Int>,val front:Boolean,val software:Boolean) {
+    override fun toString()="${if(front) "Front" else "Rear"} $id · $w × $h · $rate fps"+if(software) " · Software" else ""
 }
 fun modes(context:Context):List<Mode> {
     val manager=context.getSystemService(CameraManager::class.java)
-    val encoders=MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter {
+    val hardware=MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter {
         it.isEncoder && it.isHardwareAccelerated && "video/avc" in it.supportedTypes
     }.map { it.getCapabilitiesForType("video/avc").videoCapabilities }
+    val encoders=hardware.ifEmpty { listOfNotNull(SoftwareAvc.find()?.codec?.getCapabilitiesForType("video/avc")?.videoCapabilities) }
     return manager.cameraIdList.flatMap { id ->
         val c=manager.getCameraCharacteristics(id)
         val map=c[C.SCALER_STREAM_CONFIGURATION_MAP] ?: return@flatMap emptyList()
@@ -31,7 +32,7 @@ fun modes(context:Context):List<Mode> {
             for(rate in c[C.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES].orEmpty()){
                 if(rate.upper !in listOf(15,24,25,30,50,60) || duration*rate.upper>1_010_000_000L) continue
                 if(encoders.any { it.areSizeAndRateSupported(w,h,rate.upper.toDouble()) })
-                    result+=Mode(id,w,h,rate,c[C.LENS_FACING]==C.LENS_FACING_FRONT)
+                    result+=Mode(id,w,h,rate,c[C.LENS_FACING]==C.LENS_FACING_FRONT,hardware.isEmpty())
             }
         }
         result
@@ -129,5 +130,7 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
         helper.dispose()
     }
 }
+
+
 
 

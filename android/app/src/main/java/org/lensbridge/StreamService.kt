@@ -56,7 +56,7 @@ class StreamService:Service() {
             val manager=getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel("live","Camera",NotificationManager.IMPORTANCE_LOW))
             val stop=PendingIntent.getService(this,0,Intent(this,StreamService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
-            val note=Notification.Builder(this,"live").setSmallIcon(android.R.drawable.ic_menu_camera)
+            val note=Notification.Builder(this,"live").setSmallIcon(R.drawable.ic_live)
                 .setContentTitle(if(scanning)"Scanning pairing code" else "LensBridge camera active")
                 .setOngoing(true).addAction(Notification.Action.Builder(null,"Stop",stop).build()).build()
             startForeground(1,note,ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or
@@ -68,7 +68,7 @@ class StreamService:Service() {
             }
             val egl=Studio.egl.eglBaseContext
             val f=PeerConnectionFactory.builder()
-                .setVideoEncoderFactory(HardwareVideoEncoderFactory(egl,true,true))
+                .setVideoEncoderFactory(if(mode.software) requireNotNull(SoftwareAvc.find()) else HardwareVideoEncoderFactory(egl,true,true))
                 .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl)).createPeerConnectionFactory()
             factory=f
             val src=f.createVideoSource(false)
@@ -148,4 +148,5 @@ class StreamService:Service() {
         super.onDestroy()
     }
 }
+
 
