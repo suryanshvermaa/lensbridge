@@ -35,6 +35,8 @@ async function offer(){
   const stream=new MediaStream([e.track])
   if(e.track.kind==='video'){
    video.srcObject=stream
+   if('MediaStreamTrackProcessor' in window) pump(conn,e.track)
+   else video.requestVideoFrameCallback(()=>legacy(conn))
    video.play().catch(()=>send('error',{text:'Preview blocked'}))
    hint.hidden=true
   }else{
@@ -70,20 +72,57 @@ async function offer(){
  },1000)
 }
 const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
-function publish(){
- video.requestVideoFrameCallback(publish)
- const w=video.videoWidth,h=video.videoHeight
- if(!memory||busy||!w||!h||w>3840||h>3840||w*h*4>memory.byteLength)return
+function draw(frame,w,h){
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  ctx.setTransform(mirror?-1:1,0,0,flip?-1:1,mirror?w:0,flip?h:0)
- ctx.drawImage(video,0,0)
+ ctx.drawImage(frame,0,0,w,h)
  const rgba=new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)
  const out=new Uint32Array(memory,0,w*h)
  for(let i=0;i<out.length;i++){const p=rgba[i];out[i]=(p&0xff00ff00)|((p&255)<<16)|((p>>16)&255)}
+}
+function fits(w,h){
+ return memory && !busy && w && h && w<=3840 && h<=3840 && w*h*4<=memory.byteLength
+}
+function legacy(conn){
+ if(pc!==conn)return
+ video.requestVideoFrameCallback(()=>legacy(conn))
+ const w=video.videoWidth,h=video.videoHeight
+ if(!fits(w,h))return
+ draw(video,w,h)
  busy=true
  send('frame',{w,h})
 }
-video.requestVideoFrameCallback(publish)
+// Read the decoded track independently of the preview's visibility. A slow
+// consumer drops frames instead of accumulating work on the renderer thread.
+async function pump(conn,track){
+ let reader
+ try{
+  reader=new MediaStreamTrackProcessor({track,maxBufferSize:1}).readable.getReader()
+  let direct=true
+  while(pc===conn){
+   const {done,value:frame}=await reader.read()
+   if(done)return
+   try{
+    const w=frame.displayWidth,h=frame.displayHeight
+    if(pc!==conn||!fits(w,h))continue
+    busy=true
+    let copied=false
+    if(direct&&!mirror&&!flip&&!frame.rotation&&frame.visibleRect.width===w&&frame.visibleRect.height===h){
+     try{
+      await frame.copyTo(new Uint8Array(memory,0,w*h*4),{format:'BGRA'})
+      copied=true
+     }catch{direct=false}
+    }
+    if(!copied)draw(frame,w,h)
+    if(pc===conn)send('frame',{w,h})
+    else busy=false
+   }finally{frame.close()}
+  }
+ }catch{
+  busy=false
+  if(pc===conn)video.requestVideoFrameCallback(()=>legacy(conn))
+ }finally{if(reader)reader.cancel().catch(()=>{})}
+}
 host.addEventListener('message',async e=>{
  const m=e.data
  try{
@@ -102,3 +141,4 @@ host.addEventListener('message',async e=>{
  }catch(error){send('error',{text:error.message})}
 })
 </script>
+
