@@ -18,6 +18,7 @@ function closeStream(){
  if(context) context.close()
  context=processor=audioInput=null
  video.srcObject=null
+ hint.textContent='Waiting for camera'
  hint.hidden=false
 }
 async function offer(){
@@ -30,7 +31,17 @@ async function offer(){
  conn.addTransceiver('audio',{direction:'recvonly'})
  dc=conn.createDataChannel('controls')
  dc.onmessage=e=>{if(typeof e.data==='string'&&e.data.length<4096)send('response',{text:e.data})}
- conn.onconnectionstatechange=()=>{if(conn===pc)send('state',{text:conn.connectionState})}
+ conn.onconnectionstatechange=()=>{
+  if(conn!==pc)return
+  const state=conn.connectionState
+  const text=state==='failed'?'Connection failed. Check hotspot or Wi-Fi and firewall, then pair again.':
+   state==='connecting'?'Paired · checking video connection':state
+  if(state==='failed'||state==='connecting'){
+   hint.textContent=text
+   hint.hidden=false
+  }else if(state==='connected'&&video.videoWidth)hint.hidden=true
+  send('state',{text})
+ }
  conn.ontrack=e=>{
   const stream=new MediaStream([e.track])
   if(e.track.kind==='video'){
@@ -38,7 +49,7 @@ async function offer(){
    if('MediaStreamTrackProcessor' in window) pump(conn,e.track)
    else video.requestVideoFrameCallback(()=>legacy(conn))
    video.play().catch(()=>send('error',{text:'Preview blocked'}))
-   hint.hidden=true
+   video.requestVideoFrameCallback(()=>{if(pc===conn)hint.hidden=true})
   }else{
    context=new AudioContext({sampleRate:48000})
    audioInput=context.createMediaStreamSource(stream)
@@ -127,7 +138,18 @@ host.addEventListener('message',async e=>{
  const m=e.data
  try{
   if(m.type==='offer')await offer()
-  if(m.type==='answer')await pc.setRemoteDescription(m)
+  if(m.type==='answer'){
+   const conn=pc
+   await conn.setRemoteDescription(m)
+   setTimeout(()=>{
+    if(pc!==conn||video.videoWidth)return
+    if(conn.connectionState==='failed'||conn.connectionState==='closed')return
+    const text=conn.connectionState==='connected'?'Connected · waiting for phone video':
+     'No media route yet. Check hotspot or Wi-Fi and firewall.'
+    hint.textContent=text
+    send('state',{text})
+   },12000)
+  }
   if(m.type==='ack')busy=false
   if(m.type==='stop')closeStream()
   if(m.type==='transform'){
