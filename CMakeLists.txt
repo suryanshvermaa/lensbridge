@@ -24,3 +24,6 @@ option(BUILD_OBS "Build libobs source" OFF)
 if(BUILD_OBS)
  add_subdirectory(obs-plugin)
 endif()
+# Opt-in. This publishes synthetic frames to the registered device.
+add_executable(installed_test tests/installed.cpp)
+target_link_libraries(installed_test PRIVATE mfplat mf mfreadwrite mfuuid)
