@@ -30,9 +30,11 @@
    <NumberBox x:Name="Value" Header="Value" Value="1" SmallChange="0.1" SpinButtonPlacementMode="Inline"/>
    <Button Content="Apply" Click="Apply" HorizontalAlignment="Stretch"/>
    <ToggleSwitch Header="Mirror" x:Name="Mirror" Toggled="Transform"/>
+   <ToggleSwitch x:Name="TrayMode" Header="Close to tray"/>
    <ToggleSwitch Header="Vertical flip" x:Name="Flip" Toggled="Transform"/>
   </StackPanel>
  </ScrollViewer>
  <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Stats}" TextWrapping="Wrap"/>
 </Grid></Window>
+
 

@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System.ComponentModel;
 using System.IO;
+using Forms=System.Windows.Forms;
 
 namespace LensBridge;
 sealed class DashboardModel:INotifyPropertyChanged {
@@ -27,8 +28,24 @@ public sealed partial class Dashboard:Window {
             Indicator.Text="";
         }
     }
+    readonly Forms.NotifyIcon tray=new(){Text="LensBridge",Icon=System.Drawing.SystemIcons.Application,ContextMenuStrip=new()};
+    bool exiting;
+    void SetupTray(){
+        void Restore(){AppWindow.Show();Activate();}
+        void Menu(string label,Action action)=>tray.ContextMenuStrip!.Items.Add(label,null,(_,_)=>DispatcherQueue.TryEnqueue(()=>action()));
+        Menu("Open LensBridge",Restore);
+        Menu("Pair phone",()=>{Restore();Pair(this,null!);});
+        Menu("Stop",()=>Stop(this,null!));
+        Menu("Exit",()=>{exiting=true;Close();});
+        tray.DoubleClick+=(_,_)=>DispatcherQueue.TryEnqueue(Restore);
+        tray.Visible=true;
+        AppWindow.Closing+=(_,args)=>{
+            if(!exiting && TrayMode.IsOn){args.Cancel=true;AppWindow.Hide();}
+        };
+    }
     public Dashboard(){
         InitializeComponent();
+        SetupTray();
         Root.DataContext=model;
         Network.ItemsSource=Session.Addresses;
         Network.SelectedIndex=0;
@@ -40,7 +57,7 @@ public sealed partial class Dashboard:Window {
             if(!fallback.Active && fallback.Selected!=null)Indicator.Text="Fallback armed";
             if(fallback.Selected==null && Consent.IsOn)Consent.IsOn=false;
         };
-        Closed+=async (_,_)=>{monitor.Stop();session?.Dispose();await fallback.Stop();};
+        Closed+=async (_,_)=>{monitor.Stop();tray.Dispose();session?.Dispose();await fallback.Stop();};
         Root.Loaded+=async (_,_)=>{
             try{
                 await Preview.EnsureCoreWebView2Async();
@@ -72,4 +89,5 @@ public sealed partial class Dashboard:Window {
     void Stop(object sender,RoutedEventArgs e){Consent.IsOn=false;session?.Stop();ShowCode(null);}
     void Transform(object sender,RoutedEventArgs e)=>session?.Transform(Mirror.IsOn,Flip.IsOn);
 }
+
 

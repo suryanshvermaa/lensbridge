@@ -12,10 +12,12 @@
 <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 </PropertyGroup>
 <ItemGroup>
+<FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms"/>
 <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="1.8.260224000" />
 <PackageReference Include="QRCoder" Version="1.8.0" />
 <Compile Include="../LensBridge.Receiver/*.cs" />
 <Content Include="receiver.html" Link="web/receiver.html" CopyToOutputDirectory="PreserveNewest" />
 <Content Include="../../build/Release/Bridge.dll" Link="Bridge.dll" CopyToOutputDirectory="PreserveNewest"/>
 </ItemGroup></Project>
+
 
