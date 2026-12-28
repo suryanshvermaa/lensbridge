@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="LensBridge" Manufacturer="LensBridge" Language="1033"
+           Version="0.1.0" UpgradeCode="95EE461D-52F5-4267-A6AB-2BDD49D55D41">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="medium"/>
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of LensBridge is installed."/>
+    <Property Id="ARPNOMODIFY" Value="1"/>
+    <Property Id="WINBUILD">
+      <RegistrySearch Id="WindowsBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" Type="raw" Win64="yes"/>
+    </Property>
+    <Property Id="DOTNET10">
+      <DirectorySearch Id="DesktopFramework" Path="[ProgramFiles64Folder]dotnet\shared\Microsoft.WindowsDesktop.App" Depth="1">
+        <FileSearch Id="DesktopFramework" Name="PresentationFramework.dll" MinVersion="10.0.0.0" MaxVersion="10.65535.65535.65535"/>
+      </DirectorySearch>
+    </Property>
+    <Property Id="VC64">
+      <DirectorySearch Id="SystemRuntime" Path="[System64Folder]">
+        <FileSearch Id="VCRuntime" Name="vcruntime140_1.dll"/>
+      </DirectorySearch>
+    </Property>
+    <Property Id="WEBVIEW">
+      <RegistrySearch Id="MachineEdge" Root="HKLM" Key="SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" Type="raw" Win64="no"/>
+      <RegistrySearch Id="UserEdge" Root="HKCU" Key="SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" Type="raw" Win64="no"/>
+    </Property>
+    <Property Id="LEGACY">
+      <RegistrySearch Id="OldInstaller" Root="HKLM" Key="SOFTWARE\LensBridge" Name="Owner" Type="raw" Win64="yes"/>
+    </Property>
+    <Property Id="MSIINSTALL">
+      <RegistrySearch Id="ManagedInstall" Root="HKLM" Key="SOFTWARE\LensBridge" Name="Managed" Type="raw" Win64="yes"/>
+    </Property>
+    <Condition Message="LensBridge requires Windows 11 x64 24H2 or newer.">Installed OR (VersionNT64 AND WINBUILD &gt;= "26100")</Condition>
+    <Condition Message="Install the Microsoft .NET 10 Desktop Runtime (x64) in its default location, then restart setup.">Installed OR DOTNET10</Condition>
+    <Condition Message="Install the Microsoft Visual C++ x64 Redistributable, then restart setup.">Installed OR VC64</Condition>
+    <Condition Message="Install the Microsoft Edge WebView2 Evergreen Runtime, then restart setup.">Installed OR WEBVIEW</Condition>
+    <Condition Message="Remove the earlier PowerShell installation with its Uninstall.ps1 first.">Installed OR NOT LEGACY OR MSIINSTALL</Condition>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="LensBridge">
+          <Directory Id="DesktopFiles" Name="desktop"/>
+          <Component Id="CameraSource" Guid="*" Win64="yes">
+            <File Id="SourceDll" Source="$(var.Bundle)\LensCamera.dll" KeyPath="yes"/>
+            <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\CLSID\{F33D73FB-B88E-42B4-A968-636342795F80}\InprocServer32">
+              <RegistryValue Type="string" Value="[#SourceDll]"/>
+              <RegistryValue Type="string" Name="ThreadingModel" Value="Both"/>
+            </RegistryKey>
+            <RegistryValue Root="HKLM" Key="SOFTWARE\LensBridge" Name="Owner" Type="string" Value="[UserSID]"/>
+          </Component>
+          <Component Id="CameraTool" Guid="*" Win64="yes">
+            <File Id="CameraExe" Source="$(var.Bundle)\camera.exe" KeyPath="yes"/>
+          </Component>
+          <Component Id="Menu" Guid="*" Win64="yes">
+            <RegistryValue Root="HKLM" Key="SOFTWARE\LensBridge" Name="Managed" Value="1" Type="integer" KeyPath="yes"/>
+          </Component>
+          <Component Id="Notices" Guid="8646D968-3B00-426D-A00D-4BFEC825B586" Win64="yes">
+            <File Source="$(var.Bundle)\LICENSE" KeyPath="yes"/>
+            <File Source="$(var.Bundle)\VCamSample-LICENSE"/>
+            <File Source="$(var.Bundle)\THIRD_PARTY_NOTICES.md"/>
+            <File Source="$(var.Bundle)\README.md"/>
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder"/>
+      <Directory Id="CommonAppDataFolder">
+        <Directory Id="ObsData" Name="obs-studio">
+          <Directory Id="ObsPlugins" Name="plugins">
+            <Directory Id="ObsSource" Name="lensbridge-obs">
+              <Directory Id="ObsBin" Name="bin">
+                <Directory Id="Obs64" Name="64bit">
+                  <Component Id="ObsModule" Guid="*" Win64="yes">
+                    <File Id="ObsDll" Source="$(var.Bundle)\lensbridge-obs.dll" KeyPath="yes"/>
+                  </Component>
+                </Directory>
+              </Directory>
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Main" Title="LensBridge desktop" Description="Desktop receiver, QR pairing and Start menu shortcut." Level="1" Absent="disallow" AllowAdvertise="no">
+      <ComponentGroupRef Id="Payload"/>
+      <ComponentRef Id="Menu"/>
+      <ComponentRef Id="Notices"/>
+    </Feature>
+    <Feature Id="Camera" Title="Virtual camera" Description="Register LensBridge Camera for your Windows account." Level="1" AllowAdvertise="no">
+      <ComponentRef Id="CameraSource"/>
+      <ComponentRef Id="CameraTool"/>
+    </Feature>
+    <Feature Id="OBS" Title="OBS Studio input" Description="Optional native source for OBS Studio 33.0.3 x64. Close OBS before installation." Level="2" AllowAdvertise="no">
+      <ComponentRef Id="ObsModule"/>
+    </Feature>
+    <!-- Camera access is CurrentUser. Keep the installing user's token. -->
+    <CustomAction Id="StartCamera" FileKey="CameraExe" ExeCommand="install" Execute="deferred" Return="check" Impersonate="yes"/>
+    <CustomAction Id="UndoStart" FileKey="CameraExe" ExeCommand="remove" Execute="rollback" Return="ignore" Impersonate="yes"/>
+    <CustomAction Id="RemoveCamera" FileKey="CameraExe" ExeCommand="remove" Execute="deferred" Return="check" Impersonate="yes"/>
+    <CustomAction Id="UndoRemove" FileKey="CameraExe" ExeCommand="install" Execute="rollback" Return="ignore" Impersonate="yes"/>
+    <InstallExecuteSequence>
+      <Custom Action="UndoRemove" Before="RemoveCamera">($CameraTool=2) AND (?CameraTool=3)</Custom>
+      <Custom Action="RemoveCamera" Before="RemoveRegistryValues">($CameraTool=2) AND (?CameraTool=3)</Custom>
+      <Custom Action="UndoStart" After="WriteRegistryValues">($CameraTool=3) AND NOT (?CameraTool=3)</Custom>
+      <Custom Action="StartCamera" After="UndoStart">($CameraTool=3) AND NOT (?CameraTool=3)</Custom>
+    </InstallExecuteSequence>
+    <UIRef Id="WixUI_FeatureTree"/>
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)"/>
+  </Product>
+</Wix>
+

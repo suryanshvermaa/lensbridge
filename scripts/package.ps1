@@ -32,6 +32,7 @@ Write-Zip 'LensBridge-Windows-x64' $stage
 Write-Zip 'LensBridge-OBS-33-x64' $stage @('lensbridge-obs.dll','LICENSE','THIRD_PARTY_NOTICES.md','docs/obs-plugin.md')
 Write-Zip 'LensBridge-Portable-x64' "$stage/desktop"
 if($Android){Copy-Item android/app/build/outputs/apk/debug/app-debug.apk out/LensBridge-debug.apk}
-Get-ChildItem out -File | Where-Object Extension -In '.apk','.zip' | Sort-Object Name | ForEach-Object {
+& "$PSScriptRoot/msi.ps1" -Bundle $stage
+Get-ChildItem out -File | Where-Object Extension -In '.apk','.zip','.msi' | Sort-Object Name | ForEach-Object {
     (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()+'  '+$_.Name
 } | Set-Content out/SHA256SUMS -Encoding ascii
