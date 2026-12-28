@@ -15,8 +15,8 @@ flowchart LR
 
 ## Try the development build
 
-1. Use Windows 11 x64 build 26100 or newer with the .NET 10 Desktop Runtime, Visual C++ x64 runtime and Edge WebView2 Runtime. Extract the Windows archive. Run desktop/LensBridge.exe directly for preview. Keep the web directory beside the executable.
-2. To install LensBridge Camera, open elevated x64 PowerShell in the extracted folder as the intended user. Run `./Install.ps1`. Append `-ObsRoot 'A:\obs-studio'` with your actual OBS 33.0.3 installation directory for the optional plugin. Close OBS first. Add `-LaunchAtLogin` only if desired. To remove, close all clients and run the installed Uninstall.ps1 from Program Files/LensBridge as the same administrator. Registration and removal still require validation.
+1. Use Windows 11 x64 build 26100 or newer with the .NET 10 Desktop Runtime, Visual C++ x64 runtime and Edge WebView2 Runtime. Close OBS and calling apps. Double-click LensBridge-Setup-x64.msi, accept the license, leave Virtual camera selected and optionally enable OBS Studio input for OBS 33.0.3 x64. Choose Install and approve elevation. Open LensBridge from Start. Remove the MSI through Settings → Apps → Installed apps using the same Windows account.
+2. The following ZIP instructions are an alternative for users without the MSI. Do not mix installers. Open elevated x64 PowerShell in the extracted folder as the intended user. Run `./Install.ps1`. Append `-ObsRoot 'A:\obs-studio'` with your actual OBS 33.0.3 installation directory for the optional plugin. Close OBS first. Add `-LaunchAtLogin` only if desired. To remove, close all clients and run the installed Uninstall.ps1 from Program Files/LensBridge as the same administrator. Registration and removal still require validation.
 3. Install the debug APK on an ARM64 Android 10+ phone with hardware H.264. Grant camera access. Microphone access is optional. Choose the same private Wi-Fi network or enable Android USB tethering and select that adapter in Windows. USB debugging is unnecessary.
 4. Select the PC address and **Pair phone**. Scan within two minutes. Check the address, choose the lens and capture mode, tap **Stream** and approve the phone IP on the PC. Pair again after a disconnect.
 5. Choose **LensBridge Camera** in your calling app or add the native input in OBS. Select close-to-tray to keep receiving. Stop explicitly to release the phone session. Physical fallback is off until an eligible USB camera is selected and enabled in WinUI.
@@ -28,3 +28,4 @@ The virtual camera outputs 1280×720 at 30 fps. OBS receives decoded dimensions.
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). GPL-2.0-or-later. Retain [third-party notices](THIRD_PARTY_NOTICES.md).
+

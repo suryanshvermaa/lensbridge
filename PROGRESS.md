@@ -13,3 +13,6 @@ Both Windows hosts built in Release. WinUI integration ran in a separate build. 
 
 ## Open scope
 Additional virtual output formats and rates, hardware encoder recovery, full camera controls, NSD, persistent pairing, bounded reconnection, complete metrics and logs, settings persistence, installer lifecycle checks, full OBS properties and end-to-end reliability remain open. Multi-camera, local master recording, GPU shared textures, third-party SDK and AI remain gated. No production release.
+
+## Windows MSI
+Built the x64 WiX installer with desktop and virtual camera selected by default and OBS optional. Final WiX ICE validation, Windows Installer AppSearch and LaunchConditions, administrative extraction and extracted WinUI startup passed locally. The development MSI is unsigned. Interactive installation, OBS discovery from ProgramData, camera registration and uninstall still require elevated testing.
