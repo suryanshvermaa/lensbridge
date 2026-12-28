@@ -20,3 +20,7 @@ add_dependencies(source_test LensCamera)
 add_test(NAME source COMMAND source_test)
 set_tests_properties(source PROPERTIES TIMEOUT 30)
 
+option(BUILD_OBS "Build libobs source" OFF)
+if(BUILD_OBS)
+ add_subdirectory(obs-plugin)
+endif()

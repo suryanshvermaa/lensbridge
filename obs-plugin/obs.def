@@ -1,0 +1,12 @@
+LIBRARY obs.dll
+EXPORTS
+obs_register_source_s
+obs_source_output_video
+obs_source_output_audio
+obs_source_set_async_unbuffered
+obs_properties_create
+obs_properties_add_bool
+obs_properties_add_int
+obs_data_get_bool
+obs_data_get_int
+os_gettime_ns
