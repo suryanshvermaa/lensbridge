@@ -10,8 +10,8 @@ android {
         applicationId="org.lensbridge"
         minSdk=29
         targetSdk=35
-        versionCode=2
-        versionName="0.1.1"
+        versionCode=3
+        versionName="0.1.2"
         ndk { abiFilters += if(project.hasProperty("emulator")) "x86_64" else "arm64-v8a" }
     }
     buildFeatures { compose=true }

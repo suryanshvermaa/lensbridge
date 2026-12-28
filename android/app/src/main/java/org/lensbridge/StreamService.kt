@@ -82,6 +82,10 @@ class StreamService:Service() {
             }
             val egl=Studio.egl.eglBaseContext
             val f=PeerConnectionFactory.builder()
+                // Android's default network can be cellular while the PC is on
+                // the phone's downstream hotspot. Let ICE enumerate interfaces
+                // and use the kernel's routes just like the pairing socket.
+                .setOptions(PeerConnectionFactory.Options().apply { disableNetworkMonitor=true })
                 .setVideoEncoderFactory(if(mode.software) requireNotNull(SoftwareAvc.find()) else HardwareVideoEncoderFactory(egl,true,true))
                 .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl)).createPeerConnectionFactory()
             factory=f
@@ -120,7 +124,7 @@ class StreamService:Service() {
                     audio=f.createAudioTrack("microphone",sound)
                 }
                 Studio.status.value="Approve on ${invitation.host}"
-                val peer=Transport(f,scope,::control,{Studio.status.value=it},{finish("Connection lost. Pair again.")})
+                val peer=Transport(f,scope,::control,{Studio.status.value=it},{finish("ICE failed. Check Wi-Fi or hotspot and PC firewall, then pair again.")})
                 transport=peer
                 scope.launch {
                     try { invitation.exchange {peer.answer(it,video,audio)} }
