@@ -16,3 +16,10 @@ Additional virtual output formats and rates, hardware encoder recovery, full cam
 
 ## Windows MSI
 Built the x64 WiX installer with desktop and virtual camera selected by default and OBS optional. Final WiX ICE validation, Windows Installer AppSearch and LaunchConditions, administrative extraction and extracted WinUI startup passed locally. The development MSI is unsigned. Interactive installation, OBS discovery from ProgramData, camera registration and uninstall still require elevated testing.
+
+## 0.1.1 emulator and registered camera retest
+Supersedes the initial local results above. Rebuilt both ABIs with all entries from the published WebRTC AAR in a local Gradle repository. Verified the APK v2 signatures and respective native ABIs. The phone download remains ARM64. Android 11 x86_64 used the software MediaCodec H.264 path.
+
+The first real scan exposed texture orientation and cropping problems. The first connected test then stalled with mDNS-only WebRTC addresses. With the fixes applied, a real desktop pairing QR supplied through the emulator camera scanned in portrait and landscape. Tested denial and subsequent grant of camera permission, automatic rotation through four positions, a manual quarter turn, front lens switching and release of both cameras. The loopback test harness uses the production receiver with an emulator-only invitation and automated approval. It received 1,330 frames in one run and confirmed a bitrate command. Microphone was off.
+
+The existing installed LensBridge Camera was enumerated and opened via Media Foundation. Synthetic black/white readback passed. During the emulator call 64 of 69 samples matched the portrait chart test at 1280 × 720 NV12. Physical-device optics, actual LAN/firewall behavior, hardware encoder compatibility, MSI upgrade and third-party video-call apps remain unverified.
