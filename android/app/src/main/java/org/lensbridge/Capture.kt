@@ -69,7 +69,7 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
                             runCatching { applyRequest(); source.capturerObserver.onCapturerStarted(true) }
                                 .onFailure { fail("Capture failed. Try another format.") }
                         }
-                        override fun onConfigureFailed(s:CameraCaptureSession)=fail("Unsupported stream combination")
+                        override fun onConfigureFailed(s:CameraCaptureSession){if(!closed)fail("Unsupported stream combination")}
                     },Handler(Looper.getMainLooper()))
                 }.onFailure { fail("Camera unavailable") }
             }
@@ -86,6 +86,24 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
         when(key){
             "torch"->{require(c[C.FLASH_INFO_AVAILABLE]==true);req.set(R.FLASH_MODE,if(flag()) R.FLASH_MODE_TORCH else R.FLASH_MODE_OFF)}
             "zoom"->{require(Build.VERSION.SDK_INT>=30 && c[C.CONTROL_ZOOM_RATIO_RANGE]?.contains(value.toFloat())==true);req.set(R.CONTROL_ZOOM_RATIO,value.toFloat())}
+            "iso","shutterUs"->{
+                require(c[C.REQUEST_AVAILABLE_CAPABILITIES]?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)==true)
+                val isoRange=requireNotNull(c[C.SENSOR_INFO_SENSITIVITY_RANGE])
+                val times=requireNotNull(c[C.SENSOR_INFO_EXPOSURE_TIME_RANGE])
+                val iso=if(key=="iso") integer() else req.get(R.SENSOR_SENSITIVITY) ?: isoRange.lower
+                val nanos=if(key=="shutterUs")integer()*1000L else req.get(R.SENSOR_EXPOSURE_TIME) ?: times.clamp(10_000_000L)
+                require(iso in isoRange && nanos in times && nanos<=1_000_000_000L/mode.rate.upper)
+                req.set(R.CONTROL_AE_MODE,R.CONTROL_AE_MODE_OFF)
+                req.set(R.SENSOR_SENSITIVITY,iso)
+                req.set(R.SENSOR_EXPOSURE_TIME,nanos)
+                req.set(R.SENSOR_FRAME_DURATION,1_000_000_000L/mode.rate.upper)
+            }
+            "autoExposure"->{require(flag());req.set(R.CONTROL_AE_MODE,R.CONTROL_AE_MODE_ON)}
+            "whiteBalance"->{
+                val preset=integer()
+                require(preset!=0 && c[C.CONTROL_AWB_AVAILABLE_MODES]?.contains(preset)==true)
+                req.set(R.CONTROL_AWB_MODE,preset)
+            }
             "exposure"->{require(c[C.CONTROL_AE_COMPENSATION_RANGE]?.contains(integer())==true);req.set(R.CONTROL_AE_EXPOSURE_COMPENSATION,integer())}
             "focus"->{
                 require(value in 0.0..(c[C.LENS_INFO_MINIMUM_FOCUS_DISTANCE] ?: 0f).toDouble() && c[C.LENS_INFO_MINIMUM_FOCUS_DISTANCE]!=0f)
@@ -111,4 +129,5 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
         helper.dispose()
     }
 }
+
 
