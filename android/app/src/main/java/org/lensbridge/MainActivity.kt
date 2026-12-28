@@ -58,17 +58,29 @@ class MainActivity:ComponentActivity(){
                         Text(status,color=MaterialTheme.colorScheme.primary)
                         val current=service
                         if(current!=null){
-                            AndroidView(factory={context->SurfaceViewRenderer(context).also{
+                            val angle by Studio.angle.collectAsState()
+                            val selected by Studio.selected.collectAsState()
+                            val ratio=selected?.let { if(angle%180==0)it.w.toFloat()/it.h else it.h.toFloat()/it.w } ?: 1f
+                            val maxPreview=(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp*0.47f).dp
+                            Box(Modifier.fillMaxWidth().heightIn(max=maxPreview),contentAlignment=androidx.compose.ui.Alignment.Center){
+                              AndroidView(factory={context->SurfaceViewRenderer(context).also{
                                 it.init(Studio.egl.eglBaseContext,null)
+                                it.setScalingType(org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FIT)
+                                it.setEnableHardwareScaler(false)
                                 preview=it
                                 current.track?.addSink(it)
-                            }},modifier=Modifier.fillMaxWidth().height(340.dp))
+                              }},modifier=Modifier.aspectRatio(ratio),update={it.setMirror(!current.scanning && selected?.front==true)})
+                            }
                             DisposableEffect(current){onDispose{
                                 preview?.let {current.track?.removeSink(it);it.release()}
                                 preview=null
                             }}
                             Button(onClick={current.finish("Stopped")}){Text("Stop")}
                             if(!current.scanning){
+                                var offset by remember(selected) {mutableIntStateOf(0)}
+                                TextButton(onClick={offset=(offset+90)%360;current.control("rotation",offset.toDouble())}){
+                                    Text("Rotate 90° · "+if(offset==0)"Auto" else "+$offset°")
+                                }
                                 val metrics by Studio.metrics.collectAsState()
                                 Text(metrics)
                                 Box {
@@ -79,20 +91,24 @@ class MainActivity:ComponentActivity(){
                                         })}
                                     }
                                 }
-                                Row {
+                            }
+                            Row {
                                     listOf("1×" to 1.0,"2×" to 2.0,"3×" to 3.0).forEach{(name,v)->
                                         TextButton(onClick={runCatching {current.control("zoom",v)}.onFailure {Studio.status.value="Zoom unavailable"}}){Text(name)}
                                     }
                                 }
-                                var light by remember {mutableStateOf(false)}
+                                var light by remember(selected) {mutableStateOf(false)}
                                 OutlinedButton(onClick={
                                     runCatching {current.control("torch",if(light)0.0 else 1.0);light=!light}
                                         .onFailure {Studio.status.value="Flash unavailable"}
                                 }){Text(if(light)"Torch off" else "Torch on")}
-                            }
                         } else if(mode==null) Text("No compatible Camera2 and AVC mode found.")
                         else {
-                            Text("Connect over the same Wi-Fi or turn on USB tethering. Select the matching adapter on Windows.")
+                            val target=remember(code){runCatching{Invitation(code)}.getOrNull()}
+                            if(target==null)Text("Connect over the same Wi-Fi or turn on USB tethering. Select the matching adapter on Windows.")
+                            else Button(onClick={start(mode!!,code,mic);Studio.scanned.value=""},modifier=Modifier.fillMaxWidth()){
+                                Text("Stream to ${target.host}")
+                            }
                             Button(onClick={start(list.firstOrNull{!it.front} ?: mode!!,null,false)},modifier=Modifier.fillMaxWidth()){Text("Scan QR code")}
                             OutlinedTextField(value=code,onValueChange={if(it.length<1024) Studio.scanned.value=it},
                                 label={Text("Pairing code")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),singleLine=true)
@@ -103,10 +119,7 @@ class MainActivity:ComponentActivity(){
                                 }
                             }
                             Row {Text("Microphone for OBS   ");Switch(checked=mic,onCheckedChange={mic=it})}
-                            val target=remember(code){runCatching{Invitation(code)}.getOrNull()}
-                            if(target!=null) Button(onClick={start(mode!!,code,mic);Studio.scanned.value=""}){
-                                Text("Stream to ${target.host}")
-                            } else if(code.isNotBlank()) Text("Invalid invitation. Scan a fresh code.")
+                            if(target==null && code.isNotBlank()) Text("Invalid invitation. Scan a fresh code.")
                         }
                     }
                 }
@@ -114,6 +127,9 @@ class MainActivity:ComponentActivity(){
         }
     }
 }
+
+
+
 
 
 

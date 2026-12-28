@@ -13,6 +13,8 @@ import com.google.zxing.qrcode.QRCodeReader
 
 object Studio {
     val status=MutableStateFlow("Ready")
+    val selected=MutableStateFlow<Mode?>(null)
+    val angle=MutableStateFlow(0)
     val active=MutableStateFlow<StreamService?>(null)
     val metrics=MutableStateFlow("")
     val scanned=MutableStateFlow("")
@@ -33,18 +35,30 @@ class StreamService:Service() {
     private val count=java.util.concurrent.atomic.AtomicInteger()
     private val meter=VideoSink {count.incrementAndGet()}
     private var lastScan=0L
+    @Volatile private var found=false
     private val scanner=VideoSink { frame ->
-        if(SystemClock.elapsedRealtime()-lastScan<400) return@VideoSink
+        if(found || SystemClock.elapsedRealtime()-lastScan<200) return@VideoSink
         lastScan=SystemClock.elapsedRealtime()
         val b=frame.buffer.toI420() ?: return@VideoSink
         try {
             val y=ByteArray(b.strideY*(b.height-1)+b.width)
             b.dataY.get(y)
             val image=PlanarYUVLuminanceSource(y,b.strideY,b.height,0,0,b.width,b.height,false)
-            val text=QRCodeReader().decode(BinaryBitmap(HybridBinarizer(image))).text
-            Invitation(text)
-            scope.launch {Studio.scanned.value=text;finish("Confirm the computer address")}
-        } catch(_:Exception){} finally {b.release()}
+            val size=minOf(b.width,b.height)
+            val center=image.crop((b.width-size)/2,(b.height-size)/2,size,size)
+            val options=mapOf(DecodeHintType.TRY_HARDER to true)
+            for(region in listOf(center,image)){
+                val text=try{QRCodeReader().decode(BinaryBitmap(HybridBinarizer(region)),options).text}
+                    catch(_:ReaderException){continue}
+                try{Invitation(text)}catch(_:Exception){
+                    Studio.status.value="Unrecognized QR. Scan the code in LensBridge on your PC."
+                    return@VideoSink
+                }
+                found=true
+                scope.launch {Studio.scanned.value=text;finish("Code scanned. Confirm the address and tap Stream.")}
+                break
+            }
+        } catch(_:Exception){Studio.status.value="Cannot read camera frame. Try another camera."} finally {b.release()}
     }
     override fun onBind(intent:Intent?)=null
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
@@ -75,11 +89,12 @@ class StreamService:Service() {
             source=src
             val video=f.createVideoTrack("phone",src)
             track=video
+            Studio.selected.value=mode
             capture=Capture(this,mode,egl,src,::finish)
             capture!!.start()
             Studio.active.value=this
             if(scanning){
-                Studio.status.value="Point at the PC's QR code"
+                Studio.status.value="Center the entire QR code. Hold steady."
                 video.addSink(scanner)
             } else {
                 video.addSink(meter)
@@ -93,7 +108,8 @@ class StreamService:Service() {
                         val battery=getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
                         val thermal=getSystemService(PowerManager::class.java).currentThermalStatus
                         val m=capture?.mode ?: continue
-                        Studio.metrics.value="Camera ${m.id} · ${m.w} × ${m.h} · $fps fps · $battery% · thermal $thermal"
+                        val size=if(Studio.angle.value%180==0)"${m.w} × ${m.h}" else "${m.h} × ${m.w}"
+                        Studio.metrics.value="Camera ${m.id} · $size · $fps fps · $battery% · thermal $thermal"
                         transport?.telemetry(Studio.metrics.value)
                     }
                 }
@@ -108,7 +124,13 @@ class StreamService:Service() {
                 transport=peer
                 scope.launch {
                     try { invitation.exchange {peer.answer(it,video,audio)} }
-                    catch(e:Exception){if(isActive) finish("Pairing failed. Check code, network and firewall.")}
+                    catch(e:Exception){if(isActive) finish(when(e){
+                        is javax.net.ssl.SSLException -> "PC identity check failed. Scan a new QR code."
+                        is java.net.SocketTimeoutException -> "Timed out. Check Wi-Fi and approve on the PC."
+                        is java.net.ConnectException, is java.net.NoRouteToHostException -> "PC unreachable. Check the adapter, firewall and QR expiry."
+                        is java.io.EOFException -> "Pairing ended. Scan a fresh Windows code."
+                        else -> "Could not start WebRTC. Try 720p and pair again."
+                    })}
                 }
             }
         }.onFailure {finish("Unable to start camera. Check permissions and format.")}
@@ -119,6 +141,7 @@ class StreamService:Service() {
         capture?.close()
         capture=null
         runCatching {
+            Studio.selected.value=mode
             capture=Capture(this,mode,Studio.egl.eglBaseContext,requireNotNull(source),::finish)
             capture!!.start()
         }.onFailure {finish("Cannot switch camera. Choose another mode.")}
@@ -135,6 +158,7 @@ class StreamService:Service() {
     override fun onDestroy(){
         scope.cancel()
         Studio.active.value=null
+        Studio.selected.value=null
         track?.let { if(scanning) it.removeSink(scanner) else it.removeSink(meter); MainActivity.preview?.let {view->it.removeSink(view)} }
         Studio.metrics.value=""
         transport?.close()
@@ -148,5 +172,7 @@ class StreamService:Service() {
         super.onDestroy()
     }
 }
+
+
 
 
