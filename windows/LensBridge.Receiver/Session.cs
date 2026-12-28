@@ -40,6 +40,9 @@ sealed class Session:IDisposable
         fixed(byte* ptr=pixels)publish((IntPtr)ptr,w,h,pixels.Length);
     }
     public int Frames {get; private set;}
+#if EMULATOR_TEST
+    readonly bool decodeOnly=Environment.GetEnvironmentVariable("LB_DECODE_ONLY")=="1";
+#endif
     public int AudioBlocks {get; private set;}
     public static string[] Addresses => NetworkInterface.GetAllNetworkInterfaces()
         .Where(x=>x.OperationalStatus==OperationalStatus.Up)
@@ -103,11 +106,20 @@ sealed class Session:IDisposable
             case "frame":
                 try{
                     int w=m.GetProperty("w").GetInt32(),h=m.GetProperty("h").GetInt32();
+#if EMULATOR_TEST
+                    if(decodeOnly){
+                        if(w>0 && h>0 && (long)w*h<=Capacity/4)Frames++;
+                        break;
+                    }
+#endif
                     if(w is >0 and <=3840 && h is >0 and <=3840 && w*h*4<=Capacity)
                         if(publish(pixels,w,h,w*h*4)==0)status("Frame dropped");else {Frames++;LastVideo=Environment.TickCount64;}
                 } finally{Send(new{type="ack"});}
                 break;
             case "pcm":
+#if EMULATOR_TEST
+                if(decodeOnly)break;
+#endif
                 var data=Convert.FromBase64String(S("bytes"));
                 if(data.Length==4096 && audio(data,data.Length)!=0)AudioBlocks++;
                 break;
