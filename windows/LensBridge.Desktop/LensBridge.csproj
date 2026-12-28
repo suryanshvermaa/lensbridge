@@ -19,7 +19,14 @@
 <Compile Include="../LensBridge.Receiver/*.cs" />
 <Content Include="receiver.html" Link="web/receiver.html" CopyToOutputDirectory="PreserveNewest" />
 <Content Include="../../build/Release/Bridge.dll" Link="Bridge.dll" CopyToOutputDirectory="PreserveNewest"/>
-</ItemGroup></Project>
+</ItemGroup><PropertyGroup Condition="'$(Integration)'=='true'">
+<DefineConstants>$(DefineConstants);INTEGRATION</DefineConstants>
+</PropertyGroup>
+<ItemGroup Condition="'$(Integration)'=='true'">
+<Content Include="../../tests/loopback.js" Link="loopback.js" CopyToOutputDirectory="PreserveNewest"/>
+</ItemGroup>
+</Project>
+
 
 
 

@@ -66,6 +66,16 @@ public sealed partial class Dashboard:Window {
                     await session.Ready.WaitAsync(TimeSpan.FromSeconds(12));
                     var result=await Preview.ExecuteScriptAsync("typeof RTCPeerConnection + ':' + memory.byteLength");
                     if(result!="\"function:33177600\"")throw new Exception(result);
+#if INTEGRATION
+                await Preview.ExecuteScriptAsync(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"loopback.js")));
+                for(int i=0;i<100;i++){
+                    await Task.Delay(200);
+                    if(await Preview.ExecuteScriptAsync("dc?.readyState")=="\"open\"")session.Control("zoom",2);
+                    var current=await Preview.ExecuteScriptAsync("window.testState");
+                    if(current=="\"zoom\"" && session.Frames>=45 && session.AudioBlocks>=20)break;
+                    if(i==99)throw new Exception($"{current} {session.Frames} frames {session.AudioBlocks} blocks {model.State} {model.Stats}");
+                }
+#endif
                     Close();
                     return;
                 }
@@ -102,6 +112,7 @@ public sealed partial class Dashboard:Window {
     void Stop(object sender,RoutedEventArgs e){Consent.IsOn=false;session?.Stop();ShowCode(null);}
     void Transform(object sender,RoutedEventArgs e)=>session?.Transform(Mirror.IsOn,Flip.IsOn);
 }
+
 
 
 
