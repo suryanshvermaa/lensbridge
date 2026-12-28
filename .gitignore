@@ -1,0 +1,12 @@
+.deps/
+build/
+out/
+bin/
+obj/
+.gradle/
+.kotlin/
+local.properties
+*.keystore
+*.jks
+.vs/
+*.user
