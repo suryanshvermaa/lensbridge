@@ -1,0 +1,2 @@
+# Architecture
+Camera2 sends textures into libwebrtc on Android. The WinUI and compact hosts share the TLS server and receiver. The installed WebView2 engine decodes the stream once. A shared browser buffer feeds the C++ publisher. Three slots have independent nonblocking named mutexes. Readers select recent complete frames. Local OBS instances and the session-zero camera read separate mappings. Audio uses sixteen fixed PCM blocks in the user session. CPU copies remain.

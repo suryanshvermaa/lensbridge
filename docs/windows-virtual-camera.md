@@ -1,0 +1,2 @@
+# Camera acceptance
+After installation run camera.exe list, then run build/Release/pattern.exe 900 from the build tree. Select LensBridge Camera in Windows Camera. Verify a moving bar for 30 seconds followed by the disconnect slate. Repeat with OBS Video Capture Device. Verify removal using camera.exe list after uninstall. The COM test uses an in-process allocator, bypassing registration and session-zero transport. See [MFCreateVirtualCamera](https://learn.microsoft.com/windows/win32/api/mfvirtualcamera/nf-mfvirtualcamera-mfcreatevirtualcamera).

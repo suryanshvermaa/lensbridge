@@ -3,3 +3,13 @@ Initial inspection found an empty target, VS 18, Windows 11 build 26300, .NET 10
 
 ## Foundation and virtual camera
 Release x64 built locally with VS 18. Ring test passed with two readers and changing resolution. Pattern published 60 frames with zero reported drops. Direct COM test passed activation, selection, allocation, delivery, monotonic sample times, duration, stop and shutdown for 1280x720 RGB32 and NV12. Black/white samples read 0/255 and 16/235 respectively. MF enumeration returned 2 (absent) before installation. Elevated registration, session-zero mapping, DXGI branch and real client acceptance remain unverified.
+
+## Android and transport
+ARM64 debug APK built and APK v2 signature verified. Local build used cached Gradle artifacts and the CRC-checked manifest, classes and ARM64 entries from WebRTC 144.7559.15 plus ZXing. The full clean Maven restore and release signing remain unverified. ADB listed zero devices. No phone tests. Target SDK 35 is behind the requested current SDK.
+TLS loopback passed valid and invalid token paths, pin match, approval, expiry and framing. Synthetic WebRTC integration passed on Windows with H.264, audio and a control message. An actual Android-to-Windows call is outstanding.
+
+## Desktop and OBS
+Both Windows hosts built in Release. WinUI integration ran in a separate build. libobs 33.0.3 rendered expected BGRA through D3D11 on two sources and delivered nonzero audio callbacks. Recording, sync, external virtual camera selection, physical fallback and long sessions are unverified. Installer syntax checked only. See docs/compatibility.md.
+
+## Open scope
+Additional virtual output formats and rates, hardware encoder recovery, full camera controls, NSD, persistent pairing, bounded reconnection, complete metrics and logs, settings persistence, installer lifecycle checks, full OBS properties and end-to-end reliability remain open. Multi-camera, local master recording, GPU shared textures, third-party SDK and AI remain gated. No production release.

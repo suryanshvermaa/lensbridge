@@ -1,0 +1,2 @@
+# Android capture
+The picker filters SurfaceTexture dimensions and AE ranges by minimum frame period and the hardware AVC capability list. The foreground service owns the camera and provides Stop. Reopening a lens may interrupt capture. The displayed frame rate counts local track frames. Thermal status is the Android PowerManager status integer. Manual sensor values depend on the selected camera. Physical-only lenses, tap focus, HDR, verified encoder profiles and automatic thermal adaptation are pending.

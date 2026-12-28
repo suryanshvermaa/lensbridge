@@ -1,0 +1,2 @@
+# Measuring performance
+Run pattern.exe 54000 for 30 minutes or 216000 for two hours. It prints publisher counts and drops. Track process CPU, private bytes, GPU video decode and handles in Task Manager. Compare Windows inbound WebRTC statistics and phone track FPS. For camera-to-display latency film a millisecond clock and the receiving preview in the same high-speed shot. Subtract displayed times across at least 30 frames and report median, p95 and camera timing uncertainty. Jitter alone does not measure latency.

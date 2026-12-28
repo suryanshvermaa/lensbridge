@@ -1,0 +1,2 @@
+# Trust model
+Treat QR contents as a temporary credential. No long-term phone trust is stored. Stop the session to revoke access. Use a trusted PC and isolated private network. Processes running as the same local user can access local frames. Session-zero sharing uses the installing SID plus Local Service and SYSTEM. Named-object spoofing and multi-user separation require review before deployment. Never forward the listener to the internet.

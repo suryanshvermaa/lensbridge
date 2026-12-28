@@ -1,0 +1,2 @@
+# Troubleshooting
+Use a private network without client isolation. Select the adapter again after network changes and approve Windows Firewall only on trusted private networks. Generate a fresh QR after timeout. If capture fails, close other camera apps and try a rear 720p mode. Check Android camera and notification permissions. If an OEM suspends capture, review its battery settings. For missing OBS sources check the exact OBS version and plugin path. For a missing webcam verify x64 COM registration, camera privacy settings and camera.exe list.

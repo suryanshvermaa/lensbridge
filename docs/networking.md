@@ -1,0 +1,2 @@
+# Local transport
+The PC binds one RFC1918 IPv4 address on an ephemeral TCP port. QR JSON contains version, host, port, certificate SHA-256 pin and 256-bit single-use token. TLS records carry length-prefixed messages with a four-byte big-endian length. Android sends the token, Windows approves and sends the offer, Android returns an answer. SDP is capped at 128 KiB inbound. ICE uses local candidates without external STUN or TURN. DTLS-SRTP protects media. A fresh scan is required after session loss.

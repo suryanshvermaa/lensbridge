@@ -1,0 +1,2 @@
+# OBS Studio
+Built against libobs 33.0.3 x64. With OBS closed, copy lensbridge-obs.dll into obs-plugins/64bit under the OBS install, or use the installer option. Remove the DLL with OBS closed for manual uninstall. Add Sources → + → LensBridge Camera. Each instance reads the active phone. Enable audio on one source to avoid duplication. Set offset in milliseconds, flip and buffering per instance. For an A/V check record a visible clap and compare waveform onset against the contact frame.
