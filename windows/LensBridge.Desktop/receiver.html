@@ -67,7 +67,7 @@ async function offer(){
    if(r.type!=='inbound-rtp'||r.kind!=='video')continue
    const rate=last?8*(r.bytesReceived-last.bytesReceived)/(r.timestamp-last.timestamp)/1000:0
    last=r
-   send('stats',{text:(r.frameWidth||0)+' × '+(r.frameHeight||0)+'   ·   '+(r.framesPerSecond||0)+' fps   ·   '+rate.toFixed(2)+' Mbps   ·   jitter '+Math.round(r.jitter*1000)+' ms   ·   '+r.packetsLost+' lost'})
+   send('stats',{text:(video.videoWidth||r.frameWidth||0)+' × '+(video.videoHeight||r.frameHeight||0)+'   ·   '+(r.framesPerSecond||0)+' fps   ·   '+rate.toFixed(2)+' Mbps   ·   jitter '+Math.round(r.jitter*1000)+' ms   ·   '+r.packetsLost+' lost'})
   }
  },1000)
 }
@@ -141,4 +141,5 @@ host.addEventListener('message',async e=>{
  }catch(error){send('error',{text:error.message})}
 })
 </script>
+
 

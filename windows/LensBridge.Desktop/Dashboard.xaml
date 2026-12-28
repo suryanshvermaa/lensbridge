@@ -10,10 +10,10 @@
  <Grid Grid.Row="1" Background="#0B1119" CornerRadius="12">
   <WebView2 x:Name="Preview"/>
   <Border x:Name="Invitation" Background="#111D2A" Visibility="Collapsed" Padding="24">
-   <StackPanel VerticalAlignment="Center" Spacing="14">
-    <Image x:Name="Code" MaxWidth="340" MaxHeight="340"/>
-    <TextBlock Text="Scan with LensBridge on Android" HorizontalAlignment="Center" Foreground="White"/>
-   </StackPanel>
+   <Grid RowSpacing="14"><Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Image x:Name="Code" MaxWidth="460" MaxHeight="460" Stretch="Uniform"/>
+    <TextBlock Grid.Row="1" Text="Scan with LensBridge on Android" HorizontalAlignment="Center" Foreground="White"/>
+   </Grid>
   </Border>
  </Grid>
  <ScrollViewer Grid.Column="1" Grid.Row="1">
@@ -36,6 +36,7 @@
  </ScrollViewer>
  <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Stats}" TextWrapping="Wrap"/>
 </Grid></Window>
+
 
 
 
