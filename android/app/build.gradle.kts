@@ -35,11 +35,9 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.9.3")
-    if(project.hasProperty("typecheck")) compileOnly(files("../../.deps/classes.jar","../../.deps/zxing.jar"))
-    else if(project.hasProperty("localRtc")) implementation(files("../../.deps/rtc.aar","../../.deps/zxing.jar"))
-    else {
-        implementation("io.github.webrtc-sdk:android:144.7559.15")
-        implementation("com.google.zxing:core:3.5.3")
-    }
+    implementation("io.github.webrtc-sdk:android:144.7559.15")
+    implementation("com.google.zxing:core:3.5.3")
 }
+
+
 
