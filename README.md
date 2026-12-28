@@ -1,4 +1,5 @@
-# LensBridge
+<p align="center"><img src="assets/lensbridge.png" width="104" height="104" alt="LensBridge icon"></p>
+<h1 align="center">LensBridge</h1>
 
 An experimental, local Android webcam pipeline for Windows 11 and OBS Studio. No account or cloud service is required. One phone per desktop session. **Hardware acceptance is open.** See [verification](PROGRESS.md) and the [compatibility matrix](docs/compatibility.md).
 
@@ -28,4 +29,5 @@ The virtual camera outputs 1280×720 at 30 fps. OBS receives decoded dimensions.
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). GPL-2.0-or-later. Retain [third-party notices](THIRD_PARTY_NOTICES.md).
+
 
