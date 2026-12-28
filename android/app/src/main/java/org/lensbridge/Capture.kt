@@ -10,6 +10,8 @@ import android.media.MediaCodecList
 import android.os.*
 import android.util.Range
 import android.view.Surface
+import android.hardware.display.DisplayManager
+import android.view.Display
 import org.webrtc.*
 
 data class Mode(val id:String,val w:Int,val h:Int,val rate:Range<Int>,val front:Boolean,val software:Boolean) {
@@ -48,12 +50,30 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
     private var session:CameraCaptureSession?=null
     private var request:R.Builder?=null
     private var closed=false
-    var rotation=c[C.SENSOR_ORIENTATION] ?: 0
+    private val displays=context.getSystemService(DisplayManager::class.java)
+    private val sensor=c[C.SENSOR_ORIENTATION] ?: 0
+    private var adjustment=0
+    private val listener=object:DisplayManager.DisplayListener{
+        override fun onDisplayAdded(id:Int){}
+        override fun onDisplayRemoved(id:Int){}
+        override fun onDisplayChanged(id:Int){if(id==Display.DEFAULT_DISPLAY && !closed)updateRotation()}
+    }
+    private fun updateRotation(){
+        val displayDegrees=(displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0)*90
+        val degrees=(sensor+(if(mode.front) displayDegrees else -displayDegrees)+360+adjustment)%360
+        helper.setFrameRotation(degrees)
+        Studio.angle.value=degrees
+    }
     @SuppressLint("MissingPermission")
     fun start(){
         helper.setTextureSize(mode.w,mode.h)
-        helper.setFrameRotation(rotation)
-        helper.startListening { source.capturerObserver.onFrameCaptured(it) }
+        displays.registerDisplayListener(listener,Handler(Looper.getMainLooper()))
+        updateRotation()
+        helper.startListening { frame ->
+            val normalized=cameraFrame(frame,mode.front,sensor)
+            try {source.capturerObserver.onFrameCaptured(normalized)}
+            finally {normalized.release()}
+        }
         manager.openCamera(mode.id,object:CameraDevice.StateCallback(){
             override fun onOpened(cam:CameraDevice){
                 if(closed){ cam.close(); return }
@@ -61,6 +81,9 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
                 runCatching {
                     request=cam.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
                         addTarget(surface)
+                        val focus=c[C.CONTROL_AF_AVAILABLE_MODES] ?: intArrayOf()
+                        if(R.CONTROL_AF_MODE_CONTINUOUS_VIDEO in focus)
+                            set(R.CONTROL_AF_MODE,R.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
                         set(R.CONTROL_AE_TARGET_FPS_RANGE,mode.rate)
                     }
                     cam.createCaptureSession(listOf(surface),object:CameraCaptureSession.StateCallback(){
@@ -114,7 +137,7 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
             "aeLock"->{require(c[C.CONTROL_AE_LOCK_AVAILABLE]==true);req.set(R.CONTROL_AE_LOCK,flag())}
             "awbLock"->{require(c[C.CONTROL_AWB_LOCK_AVAILABLE]==true);req.set(R.CONTROL_AWB_LOCK,flag())}
             "stabilize"->{val v=integer();require(v in 0..1 && c[C.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES]?.contains(v)==true);req.set(R.CONTROL_VIDEO_STABILIZATION_MODE,v)}
-            "rotation"->{require(integer() in listOf(0,90,180,270));rotation=integer();helper.setFrameRotation(rotation);return value}
+            "rotation"->{require(integer() in listOf(0,90,180,270));adjustment=integer();updateRotation();return value}
             else->error("Unsupported control")
         }
         applyRequest()
@@ -122,6 +145,7 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
     }
     fun close(){
         closed=true
+        displays.unregisterDisplayListener(listener)
         session?.close()
         device?.close()
         helper.stopListening()
@@ -130,6 +154,8 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
         helper.dispose()
     }
 }
+
+
 
 
 
