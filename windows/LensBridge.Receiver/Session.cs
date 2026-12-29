@@ -28,6 +28,10 @@ sealed class Session:IDisposable
     IntPtr pixels=>buffer.Buffer;
 #endif
     readonly CoreWebView2SharedBuffer buffer;
+    readonly ProgramFeed feed=new();
+    CoreWebView2SharedBuffer? monitor;
+    public bool StudioEnabled {get;set;}
+    public string ObsPassword {get;set;}="";
     readonly Action<string> status,stats;
     readonly TaskCompletionSource<bool> ready=new(TaskCreationOptions.RunContinuationsAsynchronously);
     TaskCompletionSource<string>? offer;
@@ -87,6 +91,20 @@ sealed class Session:IDisposable
         var m=doc.RootElement;
         string S(string name)=>m.GetProperty(name).GetString()!;
         switch(S("type")){
+            case "poll":
+                if(!StudioEnabled || monitor==null)break;
+                if(feed.Read()){
+#if WINDOWS10_0_26100_0_OR_GREATER
+                    using var reference=monitor.Buffer;
+                    reference.As<IMemoryBufferByteAccess>().GetBuffer(out var ptr,out var capacity);
+                    if(capacity<feed.Width*feed.Height*4)break;
+                    Marshal.Copy(feed.Pixels,0,ptr,feed.Width*feed.Height*4);
+#else
+                    Marshal.Copy(feed.Pixels,0,monitor.Buffer,feed.Width*feed.Height*4);
+#endif
+                    Send(new{type="program",w=feed.Width,h=feed.Height,left=feed.Left,right=feed.Right});
+                }else Send(new{type="program",w=0,live=feed.Fresh});
+                break;
             case "ready":ready.TrySetResult(true);status("Receiver ready");break;
             case "offer":offer?.TrySetResult(S("sdp"));break;
             case "state":status(S("text"));break;
@@ -149,7 +167,11 @@ sealed class Session:IDisposable
                 return true;
             },async ()=>{
                 offer=new(TaskCreationOptions.RunContinuationsAsynchronously);
-                Send(new{type="offer"});
+                if(StudioEnabled && monitor==null){
+                    monitor=web.Environment.CreateSharedBuffer(640*640*4);
+                    web.PostSharedBufferToScript(monitor,CoreWebView2SharedBufferAccess.ReadOnly,"{\"program\":true}");
+                }
+                Send(new{type="offer",studio=StudioEnabled,password=ObsPassword});
                 var sdp=await offer.Task;
 #if EMULATOR_TEST
                 address=Addresses.First();
@@ -178,6 +200,7 @@ sealed class Session:IDisposable
         old?.Dispose();
         offer?.TrySetCanceled();
         offer=null;
+        feed.Dispose();
         if(ready.Task.IsCompletedSuccessfully) Send(new{type="stop"});
         phoneStats="";status("Stopped");stats("");
     }
@@ -189,6 +212,7 @@ sealed class Session:IDisposable
         reference.Dispose();
 #endif
         buffer.Dispose();
+        monitor?.Dispose();
     }
 }
 

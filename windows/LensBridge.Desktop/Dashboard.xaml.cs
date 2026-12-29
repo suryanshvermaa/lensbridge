@@ -105,10 +105,17 @@ public sealed partial class Dashboard:Window {
         bitmap.SetSource(stream);
         Code.Source=bitmap;
     }
+    void RemoteChanged(object sender,RoutedEventArgs e){
+        if(ObsKey==null)return;
+        ObsKey.Visibility=Remote.IsOn?Visibility.Visible:Visibility.Collapsed;
+        if(!Remote.IsOn){ObsKey.Password="";Stop(this,e);}
+    }
     async void Pair(object sender,RoutedEventArgs e){
         if(session==null||Network.SelectedItem is not string ip){model.State="Choose a private network adapter";return;}
+        session.StudioEnabled=Remote.IsOn;
+        session.ObsPassword=Remote.IsOn?ObsKey.Password:"";
         await session.Connect(ip,ShowCode,async remote=>{
-            var dialog=new ContentDialog{XamlRoot=Root.XamlRoot,Title="Allow phone at "+remote+"?",PrimaryButtonText="Allow",CloseButtonText="Reject"};
+            var dialog=new ContentDialog{XamlRoot=Root.XamlRoot,Title="Allow phone at "+remote+"?",Content=session.StudioEnabled?"Share OBS Program, recording controls, scene and microphone access with this phone.":"Receive phone camera and optional microphone.",PrimaryButtonText="Allow",CloseButtonText="Reject"};
             return await dialog.ShowAsync()==ContentDialogResult.Primary;
         });
     }

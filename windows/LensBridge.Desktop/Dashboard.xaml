@@ -20,6 +20,8 @@
   <StackPanel Spacing="14" Padding="4">
    <TextBlock Text="Connection" Style="{ThemeResource SubtitleTextBlockStyle}"/>
    <ComboBox Header="Wi-Fi or USB adapter" x:Name="Network" HorizontalAlignment="Stretch"/>
+   <ToggleSwitch x:Name="Remote" Header="Share OBS Program and controls" Toggled="RemoteChanged"/>
+   <PasswordBox x:Name="ObsKey" Header="OBS WebSocket password · 4455" Visibility="Collapsed"/>
    <Button Content="Pair phone" Style="{ThemeResource AccentButtonStyle}" Click="Pair" HorizontalAlignment="Stretch"/>
    <Button Content="Stop" Click="Stop" HorizontalAlignment="Stretch"/>
    <ComboBox x:Name="Backup" Header="Physical camera if phone drops" DisplayMemberPath="Name" HorizontalAlignment="Stretch"/>

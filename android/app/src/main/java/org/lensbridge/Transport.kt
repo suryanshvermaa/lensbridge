@@ -65,6 +65,17 @@ class Transport(val factory:PeerConnectionFactory,val scope:CoroutineScope,
     private val gathered=CompletableDeferred<Unit>()
     private var channel:DataChannel?=null
     private var sender:RtpSender?=null
+    private var program:VideoTrack?=null
+    override fun onAddTrack(receiver:RtpReceiver,streams:Array<MediaStream>){
+        val track=receiver.track() as? VideoTrack ?: return
+        program=track
+        track.addSink(ProgramOutput)
+    }
+    fun send(message:JSONObject):Boolean{
+        val dc=channel ?: return false
+        return dc.state()==DataChannel.State.OPEN && dc.bufferedAmount()<65536 &&
+            dc.send(DataChannel.Buffer(ByteBuffer.wrap(message.toString().encodeToByteArray()),false))
+    }
     private val pc=requireNotNull(factory.createPeerConnection(
         PeerConnection.RTCConfiguration(emptyList<PeerConnection.IceServer>()).apply {
             sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
@@ -98,13 +109,17 @@ class Transport(val factory:PeerConnectionFactory,val scope:CoroutineScope,
             override fun onBufferedAmountChange(n:Long){}
             override fun onStateChange(){}
             override fun onMessage(buffer:DataChannel.Buffer){
-                if(buffer.binary || buffer.data.remaining() !in 1..4096) return
+                if(buffer.binary || buffer.data.remaining() !in 1..32768) return
                 val data=ByteArray(buffer.data.remaining())
                 buffer.data.get(data)
                 scope.launch {
                     val result=JSONObject().put("version",1).put("type","camera.control.result")
                     runCatching {
                         val msg=JSONObject(data.decodeToString())
+                        if(msg.optString("type")=="studio.state"){
+                            ProgramOutput.state.value=msg
+                            return@launch
+                        }
                         require(msg.getInt("version")==1 && msg.getString("type")=="camera.control")
                         val id=msg.getString("requestId")
                         require(id.matches(Regex("[A-Za-z0-9-]{1,64}")))
@@ -144,6 +159,8 @@ class Transport(val factory:PeerConnectionFactory,val scope:CoroutineScope,
         dc.send(DataChannel.Buffer(ByteBuffer.wrap(info.toString().encodeToByteArray()),false))
     }
     fun close(){
+        program?.removeSink(ProgramOutput)
+        ProgramOutput.state.value=null
         channel?.unregisterObserver()
         channel?.dispose()
         channel=null

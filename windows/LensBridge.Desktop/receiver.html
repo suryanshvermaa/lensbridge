@@ -1,17 +1,23 @@
 <!doctype html>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self' ws://127.0.0.1:4455">
 <style>
 *{margin:0;box-sizing:border-box}body{background:#0b1119;color:#a6b4c4;font:16px system-ui;display:grid;place-items:center;height:100vh}
 video,span{grid-area:1/1}video{width:100vw;height:100vh;object-fit:contain}
 </style>
 <span id="hint">Waiting for camera</span><video muted playsinline autoplay></video>
+<script src="studio.js"></script>
 <script>
 const host=chrome.webview, video=document.querySelector('video'), hint=document.querySelector('span')
 let pc, dc, memory, busy=false, context, processor, audioInput, timer, mirror=false, flip=false
 const send=(type,data={})=>host.postMessage({type,...data})
-host.addEventListener('sharedbufferreceived',event=>{memory=event.getBuffer();send('ready')})
+host.addEventListener('sharedbufferreceived',event=>{
+ if(event.additionalData?.program){programBytes=event.getBuffer();return}
+ memory=event.getBuffer();send('ready')
+})
 function closeStream(){
+ studio?.close()
+ studio=null
  clearInterval(timer)
  if(pc) pc.close()
  pc=dc=null
@@ -21,7 +27,7 @@ function closeStream(){
  hint.textContent='Waiting for camera'
  hint.hidden=false
 }
-async function offer(){
+async function offer(options={}){
  closeStream()
  const conn=pc=new RTCPeerConnection({iceServers:[]})
  const trans=conn.addTransceiver('video',{direction:'recvonly'})
@@ -29,8 +35,17 @@ async function offer(){
  if(!avc.length) throw Error('H.264 unavailable')
  trans.setCodecPreferences(avc)
  conn.addTransceiver('audio',{direction:'recvonly'})
+ if(options.studio)studio=new StudioLink(conn,options.password)
  dc=conn.createDataChannel('controls')
- dc.onmessage=e=>{if(typeof e.data==='string'&&e.data.length<4096)send('response',{text:e.data})}
+ dc.onopen=()=>{if(pc===conn)studio?.start()}
+ dc.onmessage=e=>{
+  if(conn!==pc||typeof e.data!=='string'||e.data.length>16384)return
+  try{
+   const msg=JSON.parse(e.data)
+   if(msg.type==='studio')studio?.command(msg)
+   else send('response',{text:e.data})
+  }catch{}
+ }
  conn.onconnectionstatechange=()=>{
   if(conn!==pc)return
   const state=conn.connectionState
@@ -137,7 +152,8 @@ async function pump(conn,track){
 host.addEventListener('message',async e=>{
  const m=e.data
  try{
-  if(m.type==='offer')await offer()
+  if(m.type==='offer')await offer(m)
+  if(m.type==='program')studio?.frame(m)
   if(m.type==='answer'){
    const conn=pc
    await conn.setRemoteDescription(m)

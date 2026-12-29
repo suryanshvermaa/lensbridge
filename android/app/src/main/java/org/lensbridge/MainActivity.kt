@@ -20,6 +20,11 @@ import org.webrtc.SurfaceViewRenderer
 
 class MainActivity:ComponentActivity(){
     companion object {var preview:SurfaceViewRenderer?=null}
+    private var full by mutableStateOf(false)
+    override fun onPictureInPictureModeChanged(inPip:Boolean,config:android.content.res.Configuration){
+        super.onPictureInPictureModeChanged(inPip,config)
+        full=inPip
+    }
     private var pending:Intent?=null
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
         val next=pending ?: return@registerForActivityResult
@@ -50,6 +55,12 @@ class MainActivity:ComponentActivity(){
                     var mode by remember {mutableStateOf(list.firstOrNull())}
                     var mic by remember {mutableStateOf(false)}
                     var menu by remember {mutableStateOf(false)}
+                    val program by ProgramOutput.state.collectAsState()
+                    androidx.activity.compose.BackHandler(full){full=false}
+                    if(full && service!=null && program!=null){
+                        ProgramVideo(service!!,program!!,Modifier.fillMaxSize(),false)
+                        return@Surface
+                    }
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_lensbridge),null,Modifier.size(48.dp))
@@ -58,6 +69,10 @@ class MainActivity:ComponentActivity(){
                         Text(status,color=MaterialTheme.colorScheme.primary)
                         val current=service
                         if(current!=null){
+                            if(program!=null) StudioPanel(current,program!!,{full=true},{
+                                val params=android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16,9)).build()
+                                runCatching{enterPictureInPictureMode(params)}.onFailure{Studio.status.value="Picture in picture unavailable"}
+                            })
                             val angle by Studio.angle.collectAsState()
                             val selected by Studio.selected.collectAsState()
                             val ratio=selected?.let { if(angle%180==0)it.w.toFloat()/it.h else it.h.toFloat()/it.w } ?: 1f

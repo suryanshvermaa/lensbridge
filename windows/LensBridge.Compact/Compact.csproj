@@ -30,6 +30,9 @@
 <Target Name="RemoveUnusedWpfControl" BeforeTargets="ResolveAssemblyReferences">
   <ItemGroup><Reference Remove="@(Reference)" Condition="'%(Reference.Filename)'=='Microsoft.Web.WebView2.Wpf'"/></ItemGroup>
 </Target>
+<ItemGroup>
+<Content Include="../LensBridge.Desktop/*.js" Link="web/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+</ItemGroup>
 </Project>
 
 

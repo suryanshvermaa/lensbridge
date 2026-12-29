@@ -29,6 +29,9 @@
 <ItemGroup Condition="'$(Integration)'=='true'">
 <Content Include="../../tests/loopback.js" Link="loopback.js" CopyToOutputDirectory="PreserveNewest"/>
 </ItemGroup>
+<ItemGroup>
+<Content Include="*.js" Link="web/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+</ItemGroup>
 </Project>
 
 

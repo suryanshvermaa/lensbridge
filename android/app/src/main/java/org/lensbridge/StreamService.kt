@@ -61,6 +61,10 @@ class StreamService:Service() {
         } catch(_:Exception){Studio.status.value="Cannot read camera frame. Try another camera."} finally {b.release()}
     }
     override fun onBind(intent:Intent?)=null
+    fun command(action:String,build:org.json.JSONObject.()->Unit={}){
+        val message=org.json.JSONObject().put("type","studio").put("action",action).apply(build)
+        if(transport?.send(message)!=true)Studio.status.value="Studio disconnected"
+    }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent==null || intent.action=="stop"){finish("Stopped");return START_NOT_STICKY}
         if(factory!=null) return START_NOT_STICKY
