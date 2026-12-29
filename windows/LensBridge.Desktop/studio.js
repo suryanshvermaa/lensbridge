@@ -152,6 +152,29 @@ class StudioLink{
   const rect=[t.positionX*x,t.positionY*y,t.width*x,t.height*y].map(Math.round)
   this.log('layout',Date.now(),{rect})
  }
+ async placeCamera(position,width,aspect){
+  const {currentProgramSceneName:sceneName}=await this.call('GetCurrentProgramScene')
+  const {sceneItems}=await this.call('GetSceneItemList',{sceneName})
+  const item=sceneItems.find(x=>x.inputKind==='lensbridge_input_v1'&&x.sceneItemEnabled)
+  if(!item)throw Error('Add LensBridge Camera to the active scene')
+  if(item.sceneItemLocked)throw Error('Unlock LensBridge Camera in OBS')
+  const {baseWidth:w,baseHeight:h}=await this.call('GetVideoSettings')
+  const full=position==='Full canvas'
+  const height=Math.round(width/aspect)
+  if(!full&&(!Number.isInteger(width)||width<32||width>w||height<2||height>h))
+   throw Error('Choose a width between 32 and '+Math.floor(Math.min(w,h*aspect))+' pixels.')
+  const dx=full?0:w-width,dy=full?0:h-height
+  const margin=Math.min(24,Math.floor(dx/2),Math.floor(dy/2))
+  const next={
+   positionX:position==='Center'?Math.round(dx/2):position.endsWith('right')?dx-margin:margin,
+   positionY:position==='Center'?Math.round(dy/2):position.startsWith('Bottom')?dy-margin:margin,
+   alignment:5,boundsType:'OBS_BOUNDS_SCALE_INNER',boundsAlignment:0,
+   boundsWidth:full?w:width,boundsHeight:full?h:height,rotation:0,
+   cropLeft:0,cropRight:0,cropTop:0,cropBottom:0
+  }
+  await this.call('SetSceneItemTransform',{sceneName,sceneItemId:item.sceneItemId,sceneItemTransform:next})
+  return next
+ }
  async transform(m){
   const sceneName=this.state.scene
   const {sceneItems}=await this.call('GetSceneItemList',{sceneName})

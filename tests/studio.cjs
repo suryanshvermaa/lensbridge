@@ -46,3 +46,22 @@ test('Director requires dwell, honors manual hold and never switches in Suggest'
  director.configure({mode:'Manual'})
  assert.equal(link.effects.observe,null)
 })
+test('Laptop placement fits the OBS canvas and leaves other sources alone',async()=>{
+ const link=Object.create(scope.Link.prototype)
+ let writes=0
+ const item={inputKind:'lensbridge_input_v1',sceneItemEnabled:true,sceneItemId:7}
+ link.call=async(key,data)=>{
+  if(key==='GetCurrentProgramScene')return {currentProgramSceneName:'Live'}
+  if(key==='GetSceneItemList')return {sceneItems:[{inputKind:'monitor_capture'},item]}
+  if(key==='GetVideoSettings')return {baseWidth:1920,baseHeight:1080}
+  if(key==='SetSceneItemTransform'){assert.equal(data.sceneItemId,7);assert.equal(data.sceneName,'Live');writes++}
+ }
+ const circle=await link.placeCamera('Bottom right',360,1)
+ assert.deepEqual([circle.positionX,circle.positionY,circle.boundsWidth,circle.boundsHeight],[1536,696,360,360])
+ const full=await link.placeCamera('Full canvas',0,16/9)
+ assert.deepEqual([full.positionX,full.positionY,full.boundsWidth,full.boundsHeight],[0,0,1920,1080])
+ await assert.rejects(link.placeCamera('Center',900,.5),/width/)
+ item.sceneItemLocked=true
+ await assert.rejects(link.placeCamera('Center',360,1),/Unlock/)
+ assert.equal(writes,2)
+})

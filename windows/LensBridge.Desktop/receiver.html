@@ -55,6 +55,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
  </div>
  <small id="sizeHelp"></small>
  <div class="row"><button id="applyFrame">Apply size</button><button id="resetStyle">Reset style</button></div>
+ <details style="margin-top:14px">
+  <summary style="cursor:pointer">Position in OBS</summary>
+  <small>Requires OBS sharing and WebSocket. Changes the first visible LensBridge camera in the active scene.</small>
+  <label>Placement<select id="placement"><option>Bottom right</option><option>Bottom left</option><option>Top right</option><option>Top left</option><option>Center</option><option>Full canvas</option></select></label>
+  <label>Width on canvas (px)<input id="obsWidth" type="number" min="32" max="8192" value="360"></label>
+  <button id="placeCamera">Set OBS layout</button>
+ </details>
  <output id="styleMessage" role="status"></output>
 </section>
 <script src="effects.js"></script>

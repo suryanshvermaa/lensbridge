@@ -38,6 +38,22 @@ class CameraStyle {
    this.local?.loadMedia(file)
   }
   control('applyFrame').onclick=()=>this.applySize()
+  control('placement').onchange=()=>control('obsWidth').disabled=control('placement').value==='Full canvas'
+  control('placeCamera').onclick=async()=>{
+   if(!studio?.ready){
+    this.note.textContent='Enable OBS WebSocket and Share OBS Program and controls before pairing.'
+    return
+   }
+   const button=control('placeCamera')
+   button.disabled=true
+   try{
+    const [w,h]=this.dimensions(video.videoWidth,video.videoHeight)
+    if(!w||!h)throw Error('Start the phone camera first.')
+    const size=await studio.placeCamera(control('placement').value,control('obsWidth').valueAsNumber,w/h)
+    this.note.textContent='OBS camera box · '+size.boundsWidth+' × '+size.boundsHeight+' px'
+   }catch(e){this.note.textContent=e.message}
+   finally{button.disabled=false}
+  }
   control('resetStyle').onclick=()=>{
    this.shape=control('shape').value='Rectangle'
    control('sizing').value='auto'
