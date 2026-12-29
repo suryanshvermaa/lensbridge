@@ -1,6 +1,7 @@
 param([switch]$Android,[switch]$Integration,[string]$ObsBin)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot)
+& "$PSScriptRoot/vision.ps1"
 function Invoke-Checked([string]$exe,[string[]]$arguments) {
     & $exe @arguments
     if ($LASTEXITCODE) { throw "$exe returned $LASTEXITCODE" }

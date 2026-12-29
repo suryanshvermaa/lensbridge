@@ -3,6 +3,7 @@ const hash64=async text=>btoa(String.fromCharCode(...new Uint8Array(await crypto
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||0))
 class StudioLink{
  constructor(conn,password){
+  this.effects=new Effects(this)
   this.canvas=document.createElement('canvas')
   this.canvas.width=640;this.canvas.height=360
   this.ctx=this.canvas.getContext('2d',{alpha:false})
@@ -124,6 +125,8 @@ class StudioLink{
   await this.call('SetSceneItemTransform',{sceneName,sceneItemId:item.sceneItemId,sceneItemTransform:next})
  }
  command(m){
+  if(m.action==='background'){this.effects.configure(m);return}
+  if(m.action==='asset'){this.effects.asset(m);return}
   if(this.queued>=6)return
   this.queued=(this.queued||0)+1
   this.chain=this.chain.then(async()=>{
@@ -138,6 +141,7 @@ class StudioLink{
   }).catch(e=>{this.state.message=e.message}).finally(()=>{this.queued--;this.publish()})
  }
  close(){
+  this.effects.close()
   clearInterval(this.poll);clearInterval(this.refresh);clearTimeout(this.retry);clearTimeout(this.next)
   this.poll=null
   this.ws?.close();this.track.stop();this.password=''

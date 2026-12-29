@@ -65,6 +65,37 @@ class StreamService:Service() {
         val message=org.json.JSONObject().put("type","studio").put("action",action).apply(build)
         if(transport?.send(message)!=true)Studio.status.value="Studio disconnected"
     }
+    private var upload:Job?=null
+    fun background(uri:android.net.Uri){
+        upload?.cancel()
+        upload=scope.launch {
+            val link=transport ?: return@launch
+            try{
+                val mime=contentResolver.getType(uri)
+                require(mime in listOf("video/mp4","video/webm","image/png","image/jpeg","image/webp"))
+                command("asset"){put("start",true);put("mime",mime)}
+                withContext(Dispatchers.IO){
+                    requireNotNull(contentResolver.openInputStream(uri)).use { stream->
+                        val bytes=ByteArray(9216)
+                        var total=0
+                        while(isActive){
+                            val n=stream.read(bytes)
+                            if(n<0)break
+                            total+=n
+                            require(total<=32*1024*1024)
+                            val msg=org.json.JSONObject().put("type","studio").put("action","asset")
+                                .put("data",android.util.Base64.encodeToString(bytes,0,n,android.util.Base64.NO_WRAP))
+                            withTimeout(15000){
+                                while(!withContext(Dispatchers.Main){link.send(msg)})delay(20)
+                            }
+                        }
+                    }
+                }
+                command("asset"){put("end",true)}
+                Studio.status.value="Background sent"
+            }catch(e:Exception){if(isActive)Studio.status.value="Upload failed. Use JPEG, PNG, WebP, WebM or MP4 up to 32 MB."}
+        }
+    }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent==null || intent.action=="stop"){finish("Stopped");return START_NOT_STICKY}
         if(factory!=null) return START_NOT_STICKY

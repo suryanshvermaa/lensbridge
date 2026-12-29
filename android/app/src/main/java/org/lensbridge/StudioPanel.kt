@@ -76,6 +76,12 @@ fun JSONObject.names(key:String)=optJSONArray(key)?.let{array->List(array.length
     }
     val error=state.optString("message")
     if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+    Row{
+        listOf("OBS","Backdrop").forEach{name->
+            TextButton(onClick={page=name}){Text(name,color=if(page==name)MaterialTheme.colorScheme.primary else Color.LightGray)}
+        }
+    }
+    BackgroundPanel(s,page=="Backdrop")
     if(page=="OBS"){
         Row{
             val recording=state.optBoolean("recording")

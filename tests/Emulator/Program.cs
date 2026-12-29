@@ -15,6 +15,27 @@ class Probe:Form {
             await web.EnsureCoreWebView2Async(env);
             using var receiver=new Session(web.CoreWebView2,Console.WriteLine,Console.WriteLine);
             await receiver.Ready.WaitAsync(TimeSpan.FromSeconds(15));
+            if(Path.GetFileName(fixture)=="vision-check"){
+                await web.ExecuteScriptAsync("""
+                window.result='pending'
+                const fx=new Effects({state:{}})
+                fx.fail=e=>window.result=String(e)
+                fx.observe=({mask,landmarks})=>window.result=mask.length===65536 && Array.isArray(landmarks)?'PASS':'invalid output'
+                fx.configure({mode:'Blur',edge:3,blur:12,cut:.5})
+                canvas.width=640;canvas.height=360;ctx.fillStyle='#00ff00';ctx.fillRect(0,0,640,360)
+                fx.paint(ctx,640,360)
+                """);
+                for(int i=0;i<150;i++){
+                    await Task.Delay(200);
+                    var result=await web.ExecuteScriptAsync("window.result");
+                    if(result=="\"pending\"")continue;
+                    Console.WriteLine(result);
+                    if(result=="\"PASS\"")return;
+                    break;
+                }
+                throw new Exception("Vision check failed");
+            }
+            receiver.StudioEnabled=Environment.GetEnvironmentVariable("LB_STUDIO_TEST")=="1";
             await receiver.Connect("127.0.0.1",bytes=>{
                 if(bytes==null)return;
                 using var qr=Image.FromStream(new MemoryStream(bytes));

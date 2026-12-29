@@ -6,6 +6,7 @@
 video,span{grid-area:1/1}video{width:100vw;height:100vh;object-fit:contain}
 </style>
 <span id="hint">Waiting for camera</span><video muted playsinline autoplay></video>
+<script src="effects.js"></script>
 <script src="studio.js"></script>
 <script>
 const host=chrome.webview, video=document.querySelector('video'), hint=document.querySelector('span')
@@ -97,11 +98,12 @@ async function offer(options={}){
   }
  },1000)
 }
-const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{alpha:true,willReadFrequently:true})
 function draw(frame,w,h){
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  ctx.setTransform(mirror?-1:1,0,0,flip?-1:1,mirror?w:0,flip?h:0)
  ctx.drawImage(frame,0,0,w,h)
+ studio?.effects.paint(ctx,w,h)
  const rgba=new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)
  const out=new Uint32Array(memory,0,w*h)
  for(let i=0;i<out.length;i++){const p=rgba[i];out[i]=(p&0xff00ff00)|((p&255)<<16)|((p>>16)&255)}
@@ -133,7 +135,7 @@ async function pump(conn,track){
     if(pc!==conn||!fits(w,h))continue
     busy=true
     let copied=false
-    if(direct&&!mirror&&!flip&&!frame.rotation&&frame.visibleRect.width===w&&frame.visibleRect.height===h){
+    if(direct&&!studio?.effects.active&&!mirror&&!flip&&!frame.rotation&&frame.visibleRect.width===w&&frame.visibleRect.height===h){
      try{
       await frame.copyTo(new Uint8Array(memory,0,w*h*4),{format:'BGRA'})
       copied=true

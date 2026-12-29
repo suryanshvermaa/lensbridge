@@ -33,6 +33,9 @@
 <ItemGroup>
 <Content Include="../LensBridge.Desktop/*.js" Link="web/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
 </ItemGroup>
+<ItemGroup>
+<Content Include="../../.deps/vision/runtime/*" Link="web/vision/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+</ItemGroup>
 </Project>
 
 
