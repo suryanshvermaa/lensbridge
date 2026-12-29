@@ -20,7 +20,7 @@ class Config(c.Structure):
 
 assert obs.obs_startup(b"en-US",None,None)
 try:
-    config=Config(b"libobs-d3d11",30,1,1280,720,1280,720,7,0,0,0,0,0)
+    config=Config(b"libobs-d3d11",30,1,1280,720,1280,720,2,0,0,0,0,0)
     assert obs.obs_reset_video(c.byref(config))==0
     assert obs.obs_reset_audio((c.c_uint32*2)(48000,2))
     assert plugin.obs_module_load()

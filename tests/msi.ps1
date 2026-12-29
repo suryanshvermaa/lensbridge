@@ -31,6 +31,11 @@ if($process.ExitCode){throw "Administrative extraction failed. See $log"}
 foreach($entry in 'LensBridge\camera.exe','LensBridge\LensCamera.dll','LensBridge\desktop\LensBridge.exe','LensBridge\desktop\web\receiver.html','obs-studio\plugins\lensbridge-obs\bin\64bit\lensbridge-obs.dll'){
     if(!(Get-Item -LiteralPath (Join-Path $dest $entry)).Length){throw "Missing $entry"}
 }
+foreach($entry in 'web\vision\selfie_segmenter.tflite','web\vision\hand_landmarker.task','web\studio.js','web\director.js','web\effects.js','web\vision-worker.js'){
+    if(!(Get-Item -LiteralPath (Join-Path "$dest\LensBridge\desktop" $entry)).Length){throw "Missing $entry"}
+}
+$overlay=Start-Process -FilePath "$dest\LensBridge\desktop\LensBridge.Overlay.exe" -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
+if(!$overlay.WaitForExit(15000) -or $overlay.ExitCode){throw 'Extracted monitor failed capture exclusion check'}
 $test=Start-Process -FilePath "$dest\LensBridge\desktop\LensBridge.exe" -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
 if(!$test.WaitForExit(45000) -or $test.ExitCode){throw 'Extracted desktop startup failed'}
 "Passed prerequisite checks, extraction and desktop startup in $dest"

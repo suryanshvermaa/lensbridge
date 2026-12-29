@@ -15,6 +15,7 @@ class Probe:Form {
             await web.EnsureCoreWebView2Async(env);
             using var receiver=new Session(web.CoreWebView2,Console.WriteLine,Console.WriteLine);
             await receiver.Ready.WaitAsync(TimeSpan.FromSeconds(15));
+            if(Path.GetFileName(fixture)=="socket-check"){await SocketCheck.Check(web);return;}
             if(Path.GetFileName(fixture)=="vision-check"){
                 await web.ExecuteScriptAsync("""
                 window.result='pending'
