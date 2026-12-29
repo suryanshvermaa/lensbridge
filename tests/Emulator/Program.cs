@@ -79,8 +79,29 @@ class Probe:Form {
         finally{if(created)File.Delete(fixture);Close();}
     }
     [STAThread] static void Main(string[] args) {
+        if(args is ["feed-check"]){
+            CheckRestart();
+            return;
+        }
         ApplicationConfiguration.Initialize();
         Application.Run(new Probe(Path.GetFullPath(args.Single())));
+    }
+    [System.Runtime.InteropServices.DllImport("kernel32")] static extern long GetTickCount64();
+    static void CheckRestart(){
+        var key=@"Local\LensBridge.Test."+Guid.NewGuid();
+        using var feed=new ProgramFeed(key,key+".lock");
+        foreach(var delay in new[]{0,100,2500}){
+            Thread.Sleep(delay);
+            using var mutex=new Mutex(false,key+".lock");
+            using var file=System.IO.MemoryMappedFiles.MemoryMappedFile.CreateOrOpen(key,32+640*640*4);
+            using var data=file.CreateViewAccessor();
+            data.Write(24,640);data.Write(28,360);
+            data.Write(32,(byte)(delay%255));
+            data.Write(8,GetTickCount64());
+            if(!feed.Read()||feed.Pixels[0]!=delay%255||data.ReadInt64(0)==0)
+                throw new Exception("Lost Program after producer restart");
+        }
+        Console.WriteLine("PASS Program feed survives immediate and delayed OBS restarts");
     }
 }
 

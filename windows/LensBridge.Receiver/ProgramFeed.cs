@@ -4,9 +4,12 @@ using System.Runtime.InteropServices;
 namespace LensBridge;
 
 sealed class ProgramFeed:IDisposable {
-    const string Name=@"Local\LensBridge.Program.v1";
+    readonly string name,lockName;
+    public ProgramFeed():this(@"Local\LensBridge.Program.v1",@"Local\LensBridge.Program.Lock.v1"){}
+    internal ProgramFeed(string name,string lockName){this.name=name;this.lockName=lockName;}
     [DllImport("kernel32")] static extern long GetTickCount64();
     MemoryMappedViewAccessor? view;
+    MemoryMappedFile? file;
     Mutex? guard;
     long last,attempt;
     public int Width,Height;
@@ -15,12 +18,15 @@ sealed class ProgramFeed:IDisposable {
     public bool Fresh=>last!=0 && GetTickCount64()-last is >=0 and <1000;
     public bool Read(){
         long now=GetTickCount64();
+        // A view alone does not retain the mapping name after OBS releases its
+        // last handle. Reopen stale feeds as well, including after an OBS crash.
+        if(view!=null && now-Math.Max(last,attempt)>2200)Dispose();
         if(view==null){
             if(now-attempt<1000)return false;
             attempt=now;
             try{
-                using var file=MemoryMappedFile.OpenExisting(Name);
-                guard=Mutex.OpenExisting(@"Local\LensBridge.Program.Lock.v1");
+                file=MemoryMappedFile.OpenExisting(name);
+                guard=Mutex.OpenExisting(lockName);
                 view=file.CreateViewAccessor(0,32+Pixels.Length);
             }catch(Exception e)when(e is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException or ArgumentException){
                 Dispose();return false;
@@ -39,5 +45,8 @@ sealed class ProgramFeed:IDisposable {
             return true;
         }finally{guard!.ReleaseMutex();}
     }
-    public void Dispose(){view?.Dispose();guard?.Dispose();view=null;guard=null;last=0;}
+    public void Dispose(){
+        view?.Dispose();file?.Dispose();guard?.Dispose();
+        view=null;file=null;guard=null;last=0;
+    }
 }
