@@ -24,14 +24,8 @@ class Effects{
     this.chunks=[];this.mime=m.mime;this.bytes=0
    }else if(m.end){
     if(!this.chunks?.length)throw Error()
-    this.clearAsset()
-    this.url=URL.createObjectURL(new Blob(this.chunks,{type:this.mime}))
+    this.loadMedia(new Blob(this.chunks,{type:this.mime}))
     this.chunks=null
-    const source=this.media=document.createElement(this.mime.startsWith('image')?'img':'video')
-    source.muted=true;source.loop=true;source.playsInline=true
-    source.onerror=()=>{this.link.state.message='Cannot decode background'}
-    source.src=this.url
-    if(source.play)source.play().catch(()=>source.onerror())
    }else{
     const bytes=Uint8Array.from(atob(m.data),c=>c.charCodeAt(0))
     this.bytes+=bytes.length
@@ -39,6 +33,15 @@ class Effects{
     this.chunks.push(bytes)
    }
   }catch{this.chunks=null;this.link.state.message='Use a supported photo or clip up to 32 MB'}
+ }
+ loadMedia(blob){
+  this.clearAsset()
+  this.url=URL.createObjectURL(blob)
+  const source=this.media=document.createElement(blob.type.startsWith('image')?'img':'video')
+  source.muted=true;source.loop=true;source.playsInline=true
+  source.onerror=()=>{if(source===this.media)this.link.state.message='Cannot decode background'}
+  source.src=this.url
+  if(source.play)source.play().catch(()=>source.onerror())
  }
  clearAsset(){
   this.media?.pause?.()

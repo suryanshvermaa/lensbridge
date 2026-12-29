@@ -4,20 +4,74 @@
 <style>
 *{margin:0;box-sizing:border-box}body{background:#0b1119;color:#a6b4c4;font:16px system-ui;display:grid;place-items:center;height:100vh}
 video,span{grid-area:1/1}video{width:100vw;height:100vh;object-fit:contain}
+body{overflow:hidden;color-scheme:dark}
+#styled{grid-area:1/1;width:100vw;height:100vh;object-fit:contain}
+body.processing video{visibility:hidden}
+body.processing{background:repeating-conic-gradient(#19232d 0 25%,#121a23 0 50%) 0/24px 24px}
+#hint{z-index:1}
+button,select,input{font:inherit;color:#f3f7fc;background:#213041;border:1px solid #3b5064;border-radius:8px;padding:8px;min-width:0}
+button,select,input[type=color]{cursor:pointer}
+button:hover,select:hover{background:#30465b}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #65def9}
+#showStyle,#stylePanel{position:fixed;right:12px;top:12px;z-index:2;font-size:14px}
+#showStyle{background:#0b192aea;color:#83e5fa;padding:9px 14px}
+#stylePanel{width:min(305px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;border:1px solid #37495a;background:#0f1927fa;color:#dbe9f6;border-radius:14px;padding:16px;box-shadow:0 8px 32px #0005}
+#stylePanel :is(header,.row){display:flex;align-items:center;gap:8px}
+#stylePanel header{justify-content:space-between;font-size:17px}
+#stylePanel .row>*{flex:1;min-width:0}
+#stylePanel label{display:grid;gap:5px;margin:10px 0;color:#afc3d8;font-size:13px}
+#stylePanel [hidden]{display:none}
+#stylePanel small{display:block;line-height:1.45;color:#a5b9cc;margin:8px 0}
+#stylePanel input[type=range]{padding:0;accent-color:#65def9}
+#stylePanel input[type=color]{width:100%;height:36px;padding:3px}
+#stylePanel button{font-size:13px}
+#styleMessage{display:block;color:#8ee8ec;line-height:1.35;margin-top:9px}
+#applyFrame{background:#65def9;color:#082532;font-weight:600}
 </style>
 <span id="hint">Waiting for camera</span><video muted playsinline autoplay></video>
+<canvas hidden id="styled"></canvas>
+<button id="showStyle" aria-expanded="false" aria-controls="stylePanel">Camera style</button>
+<section id="stylePanel" hidden aria-label="Camera style">
+ <header><strong>Camera style</strong><button id="closeStyle">Done</button></header>
+ <label>Frame shape<select id="shape"><option>Rectangle</option><option>Circle</option><option>Rounded</option><option>Oval</option><option>Square</option><option>Hexagon</option></select></label>
+ <label id="rounding" hidden>Corner radius<input type="range" min="1" max="50" value="14" id="radius"></label>
+ <label>Background<select id="backdrop">
+  <option value="Phone">Follow phone</option><option value="Original">Original camera</option>
+  <option value="Transparent">Remove background</option><option value="Green">Green screen</option>
+  <option value="Chroma">Remove physical green screen</option><option value="Blur">Blur</option>
+  <option value="Solid">Solid color</option><option value="Media">Photo or video</option>
+ </select></label>
+ <label hidden id="pickColor">Color<input id="color" type="color" value="#20324c"></label>
+ <label hidden id="pickMedia">Photo or muted loop · up to 32 MB<input type="file" id="media" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm"></label>
+ <label hidden id="blurAmount">Blur intensity<input type="range" id="blur" min="1" max="40" value="14"></label>
+ <div hidden id="refine">
+  <label>Edge softness<input type="range" min="0" max="15" id="edge" value="2"></label>
+  <label>Threshold<input type="range" min="5" max="95" id="cut" value="50"></label>
+ </div>
+ <label>Camera output<select id="sizing"><option value="auto">Match incoming video</option><option value="custom">Custom size in pixels</option></select></label>
+ <div class="row" id="dimensions" hidden>
+  <label>Width<input type="number" id="pixelWidth" value="1280" min="64" max="3840" step="2"></label>
+  <label>Height<input type="number" id="pixelHeight" value="720" min="64" max="3840" step="2"></label>
+ </div>
+ <small id="sizeHelp"></small>
+ <div class="row"><button id="applyFrame">Apply size</button><button id="resetStyle">Reset style</button></div>
+ <output id="styleMessage" role="status"></output>
+</section>
 <script src="effects.js"></script>
 <script src="director.js"></script>
 <script src="studio.js"></script>
+<script src="camera-style.js"></script>
 <script>
 const host=chrome.webview, video=document.querySelector('video'), hint=document.querySelector('span')
 let pc, dc, memory, busy=false, context, processor, audioInput, timer, mirror=false, flip=false
 const send=(type,data={})=>host.postMessage({type,...data})
+const stylePanel=new CameraStyle()
 host.addEventListener('sharedbufferreceived',event=>{
  if(event.additionalData?.program){programBytes=event.getBuffer();return}
  memory=event.getBuffer();send('ready')
 })
 function closeStream(){
+ stylePanel.stop()
  studio?.close()
  studio=null
  clearInterval(timer)
@@ -46,7 +100,10 @@ async function offer(options={}){
    const msg=JSON.parse(e.data)
    if(msg.type==='recovery'&&studio)send('recovery',{payload:msg})
    else if(msg.type==='clock'&&studio)studio.sync(msg)
-   else if(msg.type==='studio')studio?.command(msg)
+   else if(msg.type==='studio'){
+    studio?.command(msg)
+    if(msg.action==='background')stylePanel.visibility()
+   }
    else send('response',{text:e.data})
   }catch{}
  }
@@ -104,12 +161,11 @@ async function offer(options={}){
   }
  },1000)
 }
-const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{alpha:true,willReadFrequently:true})
-function draw(frame,w,h){
+const canvas=document.querySelector('#styled'), ctx=canvas.getContext('2d',{alpha:true,willReadFrequently:true})
+function draw(frame,w,h,sourceWidth=w,sourceHeight=h){
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  ctx.setTransform(mirror?-1:1,0,0,flip?-1:1,mirror?w:0,flip?h:0)
- ctx.drawImage(frame,0,0,w,h)
- studio?.effects.paint(ctx,w,h)
+ stylePanel.paint(ctx,frame,w,h,sourceWidth,sourceHeight)
  const rgba=new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)
  const out=new Uint32Array(memory,0,w*h)
  for(let i=0;i<out.length;i++){const p=rgba[i];out[i]=(p&0xff00ff00)|((p&255)<<16)|((p>>16)&255)}
@@ -120,9 +176,9 @@ function fits(w,h){
 function legacy(conn){
  if(pc!==conn)return
  video.requestVideoFrameCallback(()=>legacy(conn))
- const w=video.videoWidth,h=video.videoHeight
+ const [w,h]=stylePanel.dimensions(video.videoWidth,video.videoHeight)
  if(!fits(w,h))return
- draw(video,w,h)
+ draw(video,w,h,video.videoWidth,video.videoHeight)
  studio?.decodedFrame()
  busy=true
  send('frame',{w,h})
@@ -138,17 +194,17 @@ async function pump(conn,track){
    const {done,value:frame}=await reader.read()
    if(done)return
    try{
-    const w=frame.displayWidth,h=frame.displayHeight
+    const [w,h]=stylePanel.dimensions(frame.displayWidth,frame.displayHeight)
     if(pc!==conn||!fits(w,h))continue
     busy=true
     let copied=false
-    if(direct&&!studio?.effects.active&&!mirror&&!flip&&!frame.rotation&&frame.visibleRect.width===w&&frame.visibleRect.height===h){
+    if(direct&&!stylePanel.active&&!mirror&&!flip&&!frame.rotation&&frame.visibleRect.width===w&&frame.visibleRect.height===h){
      try{
       await frame.copyTo(new Uint8Array(memory,0,w*h*4),{format:'BGRA'})
       copied=true
      }catch{direct=false}
     }
-    if(!copied)draw(frame,w,h)
+    if(!copied)draw(frame,w,h,frame.displayWidth,frame.displayHeight)
     studio?.decodedFrame()
     if(pc===conn)send('frame',{w,h})
     else busy=false

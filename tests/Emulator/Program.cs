@@ -16,6 +16,58 @@ class Probe:Form {
             using var receiver=new Session(web.CoreWebView2,Console.WriteLine,Console.WriteLine);
             await receiver.Ready.WaitAsync(TimeSpan.FromSeconds(15));
             if(Path.GetFileName(fixture)=="socket-check"){await SocketCheck.Check(web);return;}
+            if(Path.GetFileName(fixture)=="style-check"){
+                var result=await web.ExecuteScriptAsync("""
+                (()=>{
+                 try{
+                  const source=document.createElement('canvas')
+                  source.width=640;source.height=360
+                  const g=source.getContext('2d')
+                  g.fillStyle='red';g.fillRect(0,0,640,360)
+                  g.fillStyle='blue';g.fillRect(140,0,360,360)
+                  const pixel=(x,y)=>Array.from(new Uint8Array(memory,(y*360+x)*4,4))
+                  for(const shape of ['Circle','Rounded','Oval','Square','Hexagon']){
+                   control('shape').value=shape;control('shape').onchange()
+                   control('sizing').value='custom'
+                   control('pixelWidth').value=360;control('pixelHeight').value=360
+                   stylePanel.applySize()
+                   draw(source,...stylePanel.dimensions(640,360),640,360)
+                   if(pixel(0,0)[3]!== (shape==='Square'?255:0))return shape+' alpha'
+                   if(pixel(180,180)[0]!==255 || pixel(48,180)[0]!==255)return shape+' crop'
+                  }
+                  control('resetStyle').click()
+                  control('sizing').value='custom'
+                  control('pixelWidth').value=3840;control('pixelHeight').value=3840
+                  stylePanel.applySize()
+                  if(stylePanel.custom)return 'size validation'
+                  control('backdrop').value='Chroma';stylePanel.configure()
+                  g.fillStyle='#00ff00';g.fillRect(0,0,300,360)
+                  draw(source,640,360)
+                  if(new Uint8Array(memory)[3]!==0||new Uint8Array(memory)[400*4+3]!==255)return 'chroma'
+                  control('backdrop').value='Green';stylePanel.configure()
+                  draw(source,640,360)
+                  window.greenCheck=()=>{if(stylePanel.local.failed)return 'failed'
+                   if(!stylePanel.local.probability)return 'waiting'
+                   draw(source,640,360)
+                   const p=new Uint8Array(memory,400*4,4)
+                   return p[1]>240 && p[0]<15 && p[2]<15?'PASS':'background'
+                  }
+                  return 'ready'
+                 }catch(e){return String(e)}
+                })()
+                """);
+                Console.WriteLine(result);
+                if(result!="\"ready\"")throw new Exception("Style checks failed");
+                for(int i=0;i<80;i++){
+                    await Task.Delay(200);
+                    result=await web.ExecuteScriptAsync("window.greenCheck()");
+                    if(result=="\"waiting\"")continue;
+                    Console.WriteLine(result);
+                    if(result=="\"PASS\"")return;
+                    break;
+                }
+                throw new Exception("Local background failed");
+            }
             if(Path.GetFileName(fixture)=="obs-read-check"){
                 // Test the packaged Studio client against an explicitly selected
                 // local OBS instance. Never log the credential or scene names.
