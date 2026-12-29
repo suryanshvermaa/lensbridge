@@ -46,7 +46,7 @@ class MainActivity:ComponentActivity(){
                     val service by Studio.active.collectAsState()
                     val status by Studio.status.collectAsState()
                     val code by Studio.scanned.collectAsState()
-                    val list=remember {runCatching {modes(this)}.onFailure {android.util.Log.e("LensBridge","Capability query failed",it)}.getOrDefault(emptyList())}
+                    val list=remember {runCatching {modes(this).distinctBy{it.id}}.onFailure {android.util.Log.e("LensBridge","Capability query failed",it)}.getOrDefault(emptyList())}
                     var mode by remember {mutableStateOf(list.firstOrNull())}
                     var mic by remember {mutableStateOf(false)}
                     var menu by remember {mutableStateOf(false)}
@@ -84,14 +84,15 @@ class MainActivity:ComponentActivity(){
                                 val metrics by Studio.metrics.collectAsState()
                                 Text(metrics)
                                 Box {
-                                    OutlinedButton(onClick={menu=true}){Text("Switch camera or resolution")}
+                                    OutlinedButton(onClick={menu=true}){Text("Switch camera")}
                                     DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
-                                        list.forEach{choice->DropdownMenuItem(text={Text(choice.toString())},onClick={
+                                        list.forEach{choice->DropdownMenuItem(text={Text(choice.label)},onClick={
                                             menu=false;mode=choice;current.switch(choice)
                                         })}
                                     }
                                 }
                             }
+                            if(!current.scanning) CaptureSize(current)
                             Row {
                                     listOf("1×" to 1.0,"2×" to 2.0,"3×" to 3.0).forEach{(name,v)->
                                         TextButton(onClick={runCatching {current.control("zoom",v)}.onFailure {Studio.status.value="Zoom unavailable"}}){Text(name)}
@@ -113,9 +114,9 @@ class MainActivity:ComponentActivity(){
                             OutlinedTextField(value=code,onValueChange={if(it.length<1024) Studio.scanned.value=it},
                                 label={Text("Pairing code")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),singleLine=true)
                             Box {
-                                OutlinedButton(onClick={menu=true}) {Text(mode.toString())}
+                                OutlinedButton(onClick={menu=true}) {Text(mode!!.label)}
                                 DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
-                                    list.forEach{choice->DropdownMenuItem(text={Text(choice.toString())},onClick={mode=choice;menu=false})}
+                                    list.forEach{choice->DropdownMenuItem(text={Text(choice.label)},onClick={mode=choice;menu=false})}
                                 }
                             }
                             Row {Text("Microphone for OBS   ");Switch(checked=mic,onCheckedChange={mic=it})}

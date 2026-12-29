@@ -112,7 +112,8 @@ class StreamService:Service() {
                         val battery=getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
                         val thermal=getSystemService(PowerManager::class.java).currentThermalStatus
                         val m=capture?.mode ?: continue
-                        val size=if(Studio.angle.value%180==0)"${m.w} × ${m.h}" else "${m.h} × ${m.w}"
+                        val (w,h)=capture?.output ?: continue
+                        val size=if(Studio.angle.value%180==0)"$w × $h" else "$h × $w"
                         Studio.metrics.value="Camera ${m.id} · $size · $fps fps · $battery% · thermal $thermal"
                         transport?.telemetry(Studio.metrics.value)
                     }
@@ -139,6 +140,13 @@ class StreamService:Service() {
             }
         }.onFailure {finish("Unable to start camera. Check permissions and format.")}
         return START_NOT_STICKY
+    }
+    fun resize(w:Int,h:Int):Boolean{
+        val current=capture ?: return false
+        val target=modes(this).firstOrNull { it.id==current.mode.id && it.w>=w && it.h>=h } ?: return false
+        if(target!=current.mode)switch(target)
+        capture?.output=w to h
+        return capture!=null
     }
     fun switch(mode:Mode){
         require(!scanning)

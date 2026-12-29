@@ -15,7 +15,8 @@ import android.view.Display
 import org.webrtc.*
 
 data class Mode(val id:String,val w:Int,val h:Int,val rate:Range<Int>,val front:Boolean,val software:Boolean) {
-    override fun toString()="${if(front) "Front" else "Rear"} $id · $w × $h · $rate fps"+if(software) " · Software" else ""
+    val label get()="${if(front) "Front" else "Rear"} $id"
+    override fun toString()="$label · $w × $h · $rate fps"+if(software) " · Software" else ""
 }
 fun modes(context:Context):List<Mode> {
     val manager=context.getSystemService(CameraManager::class.java)
@@ -53,6 +54,7 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
     private val displays=context.getSystemService(DisplayManager::class.java)
     private val sensor=c[C.SENSOR_ORIENTATION] ?: 0
     private var adjustment=0
+    @Volatile var output=mode.w to mode.h
     private val listener=object:DisplayManager.DisplayListener{
         override fun onDisplayAdded(id:Int){}
         override fun onDisplayRemoved(id:Int){}
@@ -71,7 +73,16 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
         updateRotation()
         helper.startListening { frame ->
             val normalized=cameraFrame(frame,mode.front,sensor)
-            try {source.capturerObserver.onFrameCaptured(normalized)}
+            try {
+                val (w,h)=output
+                if(w==mode.w && h==mode.h)source.capturerObserver.onFrameCaptured(normalized)
+                else {
+                    val cw=minOf(mode.w,mode.h*w/h) and -2
+                    val ch=minOf(mode.h,mode.w*h/w) and -2
+                    val scaled=VideoFrame(normalized.buffer.cropAndScale((mode.w-cw)/2,(mode.h-ch)/2,cw,ch,w,h),normalized.rotation,normalized.timestampNs)
+                    try {source.capturerObserver.onFrameCaptured(scaled)} finally {scaled.release()}
+                }
+            }
             finally {normalized.release()}
         }
         manager.openCamera(mode.id,object:CameraDevice.StateCallback(){
