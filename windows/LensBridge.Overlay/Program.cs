@@ -6,6 +6,7 @@ sealed class MonitorWindow:Form{
     [DllImport("user32")] static extern bool GetWindowDisplayAffinity(IntPtr h,out uint mode);
     [DllImport("user32")] static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);
     [DllImport("user32")] static extern bool UnregisterHotKey(IntPtr h,int id);
+    [DllImport("user32")] static extern bool SetLayeredWindowAttributes(IntPtr h,uint key,byte alpha,uint flags);
     [DllImport("user32",EntryPoint="GetWindowLongW")] static extern int Style(IntPtr h,int index);
     [DllImport("user32",EntryPoint="SetWindowLongW")] static extern int SetStyle(IntPtr h,int index,int value);
     readonly ProgramFeed feed=new();
@@ -68,7 +69,12 @@ sealed class MonitorWindow:Form{
         locked=!locked;
         var style=Style(Handle,-20);
         SetStyle(Handle,-20,locked?style|0x80020:style&~0x80020);
-        if(locked)Opacity=.98;else Opacity=1;
+        // The WinForms Opacity setter rebuilds the extended styles and clears
+        // WS_EX_TRANSPARENT. Keep both flags and the original picture opacity.
+        if(locked && !SetLayeredWindowAttributes(Handle,0,255,2)){
+            SetStyle(Handle,-20,style);
+            locked=false;
+        }
         Protect();
     }
     void Unlock(){if(locked)Toggle();WindowState=FormWindowState.Normal;Show();Activate();}
