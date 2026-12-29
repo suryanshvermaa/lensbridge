@@ -13,14 +13,16 @@ sealed class MonitorWindow:Form{
     readonly NotifyIcon tray=new(){Text="LensBridge Program",ContextMenuStrip=new()};
     Bitmap? frame;
     bool locked,protectedWindow,hotkey;
-    const int bar=34;
+    double aspect=16d/9;
+    Point? drag;
+    [StructLayout(LayoutKind.Sequential)]struct BoundsRect{public int Left,Top,Right,Bottom;}
     public MonitorWindow(){
         Text="LensBridge Program";
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         TopMost=DoubleBuffered=true;
-        FormBorderStyle=FormBorderStyle.SizableToolWindow;
-        ClientSize=new(400,225+bar);
-        MinimumSize=new(260,180);
+        FormBorderStyle=FormBorderStyle.None;
+        ShowInTaskbar=false;
+        ClientSize=new(400,225);
         StartPosition=FormStartPosition.Manual;
         var screen=Screen.PrimaryScreen!.WorkingArea;
         Location=new(screen.Right-Width-20,screen.Top+20);
@@ -28,6 +30,8 @@ sealed class MonitorWindow:Form{
         tray.Icon=Icon;
         tray.DoubleClick+=(_,_)=>Unlock();
         tray.ContextMenuStrip!.Items.Add("Unlock and show",null,(_,_)=>Unlock());
+        tray.ContextMenuStrip.Items.Add("Toggle click-through",null,(_,_)=>Toggle());
+        tray.ContextMenuStrip.Items.Add("Reset size",null,(_,_)=>Fit(400));
         tray.ContextMenuStrip.Items.Add("Close monitor",null,(_,_)=>Close());
         tray.Visible=true;
         timer.Tick+=(_,_)=>{
@@ -35,6 +39,8 @@ sealed class MonitorWindow:Form{
             if(feed.Read()){
                 if(frame?.Width!=feed.Width || frame.Height!=feed.Height){
                     frame?.Dispose();frame=new Bitmap(feed.Width,feed.Height,PixelFormat.Format32bppRgb);
+                    aspect=(double)feed.Width/feed.Height;
+                    Fit(Width);
                 }
                 var bits=frame.LockBits(new Rectangle(Point.Empty,frame.Size),ImageLockMode.WriteOnly,frame.PixelFormat);
                 try{Marshal.Copy(feed.Pixels,0,bits.Scan0,feed.Width*feed.Height*4);}finally{frame.UnlockBits(bits);}
@@ -66,29 +72,66 @@ sealed class MonitorWindow:Form{
         Protect();
     }
     void Unlock(){if(locked)Toggle();WindowState=FormWindowState.Normal;Show();Activate();}
+    Size PictureSize(int width){
+        var screen=Screen.FromControl(this).WorkingArea;
+        int max=Math.Max(1,Math.Min(screen.Width,(int)(screen.Height*aspect)));
+        int w=Math.Clamp(width,Math.Min(max,160),max);
+        return new Size(w,Math.Max(1,(int)Math.Round(w/aspect)));
+    }
+    void Fit(int width){
+        var screen=Screen.FromControl(this).WorkingArea;
+        var size=PictureSize(width);
+        Bounds=new Rectangle(Math.Clamp(Left,screen.Left,screen.Right-size.Width),
+            Math.Clamp(Top,screen.Top,screen.Bottom-size.Height),size.Width,size.Height);
+    }
     protected override void WndProc(ref Message m){
         if(m.Msg==0x312){Toggle();return;}
+        if(m.Msg==0x84 && !locked){ // WM_NCHITTEST
+            int packed=unchecked((int)m.LParam);
+            var p=PointToClient(new Point((short)packed,(short)(packed>>16)));
+            int edge=Math.Max(5,DeviceDpi/16);
+            bool left=p.X<edge,right=p.X>=Width-edge;
+            int hit=p.Y<edge?(left?13:right?14:12):
+                p.Y>=Height-edge?(left?16:right?17:15):left?10:right?11:1;
+            m.Result=hit;return;
+        }
+        if(m.Msg==0x214){ // WM_SIZING
+            var box=Marshal.PtrToStructure<BoundsRect>(m.LParam);
+            int edge=(int)m.WParam;
+            var size=PictureSize(edge is 3 or 6?(int)Math.Round((box.Bottom-box.Top)*aspect):box.Right-box.Left);
+            if(edge is 1 or 4 or 7)box.Left=box.Right-size.Width;
+            else box.Right=box.Left+size.Width;
+            if(edge is 3 or 4 or 5)box.Top=box.Bottom-size.Height;
+            else box.Bottom=box.Top+size.Height;
+            Marshal.StructureToPtr(box,m.LParam,false);
+            m.Result=1;return;
+        }
         base.WndProc(ref m);
     }
     protected override void OnMouseDown(MouseEventArgs e){
-        if(e.Y<bar)Toggle();
-        else if(e.Clicks==2)ClientSize=ClientSize.Width>450?new(400,259):new(640,394);
+        if(e.Button==MouseButtons.Left && !locked){
+            if(e.Clicks==2)Fit(Width>450?400:640);
+            else drag=e.Location;
+        }
+        if(e.Button==MouseButtons.Right)tray.ContextMenuStrip!.Show(this,e.Location);
         base.OnMouseDown(e);
+    }
+    protected override void OnMouseMove(MouseEventArgs e){
+        if(drag is Point offset && e.Button==MouseButtons.Left && !locked)
+            Location=Point.Subtract(Cursor.Position,new Size(offset));
+        base.OnMouseMove(e);
+    }
+    protected override void OnMouseCaptureChanged(EventArgs e){
+        drag=null;base.OnMouseCaptureChanged(e);
     }
     protected override void OnPaint(PaintEventArgs e){
         var g=e.Graphics;
-        var area=new Rectangle(0,bar,ClientSize.Width,ClientSize.Height-bar);
-        string caption=locked?"Locked · double-click tray to unlock":"Click for pass-through"+(hotkey?"    Ctrl+Alt+L":"");
-        TextRenderer.DrawText(g,caption,Font,new Rectangle(8,0,area.Width-10,bar),Color.Turquoise,TextFormatFlags.Left|TextFormatFlags.VerticalCenter);
+        var area=ClientRectangle;
         if(!protectedWindow || frame==null){
             TextRenderer.DrawText(g,protectedWindow?"Waiting for OBS · check LensBridge plugin":"Preview blocked · capture exclusion unavailable",Font,area,Color.White,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.WordBreak);
             return;
         }
-        float s=Math.Min((float)area.Width/frame.Width,(float)area.Height/frame.Height);
-        float w=frame.Width*s,h=frame.Height*s;
-        g.DrawImage(frame,(area.Width-w)/2,bar+(area.Height-h)/2,w,h);
-        g.FillRectangle(Brushes.Turquoise,0,ClientSize.Height-5,area.Width*Math.Clamp(feed.Left,0,1),2);
-        g.FillRectangle(Brushes.LimeGreen,0,ClientSize.Height-2,area.Width*Math.Clamp(feed.Right,0,1),2);
+        g.DrawImage(frame,area);
     }
     protected override void OnFormClosed(FormClosedEventArgs e){
         if(hotkey)UnregisterHotKey(Handle,1);
