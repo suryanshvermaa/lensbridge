@@ -30,6 +30,45 @@ public sealed partial class Dashboard:Window {
     }
     readonly Forms.NotifyIcon tray=new(){Text="LensBridge",Icon=new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory,"LensBridge.ico"),32,32),ContextMenuStrip=new()};
     bool exiting;
+    async void Recover(object sender,RoutedEventArgs e){
+        try{
+            Directory.CreateDirectory(Session.RecoveryDirectory);
+            using var file=new Forms.OpenFileDialog{InitialDirectory=Session.RecoveryDirectory,Filter="Phone master|*.mp4",Title="Choose a LensBridge master"};
+            if(file.ShowDialog()!=Forms.DialogResult.OK)return;
+            var video=file.FileName;
+            var timeline=Timeline.Read(video);
+            var offset=new NumberBox{Header="Master start in OBS timeline (ms)",Value=timeline.Offset??0};
+            var rect=new TextBox{Header="Camera rectangle in output pixels · x y width height",PlaceholderText="Blank replaces the full frame"};
+            var audio=new CheckBox{Content="Use phone sound when available"};
+            string? program=null;
+            var choose=new Button{Content="Choose OBS recording for gap repair"};
+            choose.Click+=(_,_)=>{
+                using var pick=new Forms.OpenFileDialog{Filter="OBS video|*.mp4;*.mkv;*.mov;*.flv;*.ts"};
+                if(pick.ShowDialog()==Forms.DialogResult.OK && pick.FileName!=video){
+                    program=pick.FileName;choose.Content=Path.GetFileName(program);
+                }
+            };
+            var info=new TextBlock{TextWrapping=TextWrapping.Wrap,Text=$"{timeline.Gaps.Count} gaps · {timeline.Drops} dropped frames · {timeline.Freezes} freezes\nExport the master alone or select a fixed-layout recording. Check the estimated timing and rectangle in Preview."};
+            var panel=new StackPanel{Spacing=10,Children={info,choose,offset,rect,audio}};
+            var dialog=new ContentDialog{Title="Recovery",XamlRoot=Root.XamlRoot,Content=panel,PrimaryButtonText="Export copy",SecondaryButtonText="Preview",CloseButtonText="Cancel"};
+            while(true){
+                var action=await dialog.ShowAsync();
+                if(action==ContentDialogResult.None)return;
+                int[]? values=null;
+                if(!string.IsNullOrWhiteSpace(rect.Text)){
+                    values=rect.Text.Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();
+                    if(values.Length!=4||values.Any(x=>x<0||x>8192)||values[2]<2||values[3]<2)throw new InvalidDataException("Use four pixel values.");
+                }
+                if(!double.IsFinite(offset.Value)||Math.Abs(offset.Value)>604800000)throw new InvalidDataException("Check the offset.");
+                bool preview=action==ContentDialogResult.Secondary;
+                model.State="Rendering recovery copy…";
+                var result=await timeline.Export(video,program,program==null?0:(long)offset.Value,values,preview,audio.IsChecked==true);
+                model.State="Saved "+Path.GetFileName(result);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(result){UseShellExecute=true});
+                if(!preview)return;
+            }
+        }catch(Exception ex){model.State="Recovery failed · "+ex.Message;}
+    }
     void Overlay(object sender,RoutedEventArgs e){
         try{System.Diagnostics.Process.Start(Path.Combine(AppContext.BaseDirectory,"LensBridge.Overlay.exe"));}
         catch(Exception){model.State="Overlay unavailable. Check your installation.";}

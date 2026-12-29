@@ -34,6 +34,7 @@
    <ToggleSwitch Header="Mirror" x:Name="Mirror" Toggled="Transform"/>
    <ToggleSwitch x:Name="TrayMode" Header="Close to tray" IsOn="True"/>
    <Button Content="Floating OBS monitor" Click="Overlay" HorizontalAlignment="Stretch"/>
+   <Button Content="Review and recover a take" Click="Recover" HorizontalAlignment="Stretch"/>
    <ToggleSwitch Header="Vertical flip" x:Name="Flip" Toggled="Transform"/>
   </StackPanel>
  </ScrollViewer>

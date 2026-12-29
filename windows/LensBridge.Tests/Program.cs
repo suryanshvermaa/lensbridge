@@ -74,3 +74,30 @@ try{
     try{await files.Receive(JsonSerializer.SerializeToElement(new{name="../a.mp4"}));throw new Exception();}catch(InvalidDataException){}
     Console.WriteLine("PASS interrupted master transfer, offsets, hash, idempotence and filename constraints");
 }finally{dir.Delete(true);}
+if(args.Contains("--ffmpeg")){
+    var folder=Directory.CreateTempSubdirectory("lb-export-");
+    try{
+        var master=Path.Combine(folder.FullName,"camera.mp4");
+        var original=Path.Combine(folder.FullName,"scene.mp4");
+        foreach(var path in new[]{master,original}){
+            var color=path==master?"blue":"red";
+            var start=new System.Diagnostics.ProcessStartInfo("ffmpeg.exe"){UseShellExecute=false,CreateNoWindow=true};
+            foreach(var arg in new[]{"-v","error","-f","lavfi","-i",$"color={color}:s=320x180:d=3","-c:v","libx264",path})start.ArgumentList.Add(arg);
+            using var ff=System.Diagnostics.Process.Start(start)!;
+            await ff.WaitForExitAsync();if(ff.ExitCode!=0)throw new Exception();
+        }
+        File.WriteAllBytes(Path.ChangeExtension(master,".pcm"),new byte[96000*3]);
+        File.WriteAllLines(Path.ChangeExtension(master,".jsonl"),new[]{
+            """{"event":"gap","ms":1000,"recording":true,"elapsed":1200}""",
+            """{"event":"resume","ms":2000}"""});
+        var plan=Timeline.Read(master);
+        if(plan.Gaps.Count!=1||plan.Offset!=200)throw new Exception();
+        var initial=SHA256.HashData(File.ReadAllBytes(original));
+        foreach(var output in new[]{await plan.Export(master,null,0,null,false,true),
+            await plan.Export(master,original,200,[10,20,128,72],true,true),
+            await plan.Export(master,original,200,null,false,false)})
+            if(new FileInfo(output).Length<500)throw new Exception();
+        if(!SHA256.HashData(File.ReadAllBytes(original)).SequenceEqual(initial))throw new Exception();
+        Console.WriteLine("PASS FFmpeg master, PCM audio, region preview and non-destructive gap repair");
+    }finally{folder.Delete(true);}
+}
