@@ -9,6 +9,8 @@ sealed class Timeline {
     public long? Offset;
     public int Drops,Freezes;
     public bool Paused,SceneChange;
+    public int[]? Region;
+    public bool LayoutChanged;
     public static Timeline Read(string video){
         var log=Path.ChangeExtension(video,".jsonl");
         var plan=new Timeline();
@@ -22,6 +24,12 @@ sealed class Timeline {
             long ms=row.GetProperty("ms").GetInt64();
             if(ms<0||ms>604800000)continue;
             var kind=row.GetProperty("event").GetString();
+            if(kind=="layout" && row.TryGetProperty("rect",out var box)){
+                var values=box.Deserialize<int[]>();
+                if(values is not [>=0,>=0,>1,>1] || (plan.Region!=null && !plan.Region.SequenceEqual(values)))
+                    plan.LayoutChanged=true;
+                else plan.Region=values;
+            }
             if(kind=="gap" || kind=="disconnect")gap??=ms;
             if(kind is "resume" or "end" && gap is long start && ms>start){
                 plan.Gaps.Add(new(start,ms));gap=null;
@@ -30,7 +38,7 @@ sealed class Timeline {
             if(row.TryGetProperty("freezes",out var f))plan.Freezes=Math.Max(plan.Freezes,f.GetInt32());
             if(row.TryGetProperty("recording",out var rec)&&rec.ValueKind==JsonValueKind.True){
                 if(row.TryGetProperty("paused",out var paused)&&paused.ValueKind==JsonValueKind.True)plan.Paused=true;
-                if(row.TryGetProperty("elapsed",out var elapsed)&&elapsed.TryGetInt64(out long duration))
+                if(row.TryGetProperty("elapsed",out var elapsed)&&elapsed.ValueKind==JsonValueKind.Number&&elapsed.TryGetInt64(out long duration))
                     offsets.Add(duration-ms);
                 if(row.TryGetProperty("scene",out var s)){
                     scene??=s.GetString();plan.SceneChange|=scene!=s.GetString();

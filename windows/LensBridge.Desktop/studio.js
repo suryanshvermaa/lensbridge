@@ -44,7 +44,8 @@ class StudioLink{
  log(event,at=Date.now(),extra={}){
   if(!this.take||studio!==this)return
   const ms=Math.max(0,Math.round(at+(this.offset||0)-this.take.start))
-  const {scene,recording,paused,elapsed}=this.state
+  const {scene,recording,paused}=this.state
+  const elapsed=recording&&!paused?Math.max(0,Math.round(this.state.elapsed+at-this.recordAt)):undefined
   send('timeline',{payload:{event,ms,id:this.take.id,scene,recording,paused,elapsed,rtt:this.best,...extra}})
  }
  decodedFrame(){
@@ -132,9 +133,24 @@ class StudioLink{
    const mics=inputs.inputs.filter(x=>/wasapi_input_capture|lensbridge_input|asio_input/.test(x.inputKind)).slice(0,12)
    const levels=await Promise.all(mics.map(async x=>({name:x.inputName,muted:(await this.call('GetInputMute',{inputName:x.inputName})).inputMuted})))
    this.director.sceneChanged(scenes.currentProgramSceneName)
+   this.recordAt=Date.now()
    Object.assign(this.state,{recording:rec.outputActive,paused:rec.outputPaused,elapsed:rec.outputDuration,
     scenes:scenes.scenes.slice(0,60).map(x=>x.sceneName),scene:scenes.currentProgramSceneName,mics:levels})
+   if(this.take && rec.outputActive && !rec.outputPaused)await this.layout()
   }catch(e){this.state.message=e.message}finally{this.updating=false}
+ }
+ async layout(){
+  const sceneName=this.state.scene
+  const {sceneItems}=await this.call('GetSceneItemList',{sceneName})
+  const cameras=sceneItems.filter(x=>x.inputKind==='lensbridge_input_v1'&&x.sceneItemEnabled)
+  const t=cameras[0]?.sceneItemTransform
+  const plain=cameras.length===1&&t?.alignment===5&&t.rotation===0&&t.boundsType==='OBS_BOUNDS_NONE'&&
+    t.scaleX>0&&t.scaleY>0&&!t.cropTop&&!t.cropBottom&&!t.cropLeft&&!t.cropRight
+  if(!plain){this.log('layout',Date.now(),{rect:null});return}
+  const v=await this.call('GetVideoSettings')
+  const x=v.outputWidth/v.baseWidth,y=v.outputHeight/v.baseHeight
+  const rect=[t.positionX*x,t.positionY*y,t.width*x,t.height*y].map(Math.round)
+  this.log('layout',Date.now(),{rect})
  }
  async transform(m){
   const sceneName=this.state.scene

@@ -39,6 +39,7 @@ public sealed partial class Dashboard:Window {
             var timeline=Timeline.Read(video);
             var offset=new NumberBox{Header="Master start in OBS timeline (ms)",Value=timeline.Offset??0};
             var rect=new TextBox{Header="Camera rectangle in output pixels · x y width height",PlaceholderText="Blank replaces the full frame"};
+            if(!timeline.LayoutChanged && timeline.Region!=null)rect.Text=string.Join(" ",timeline.Region);
             var audio=new CheckBox{Content="Use phone sound when available"};
             string? program=null;
             var choose=new Button{Content="Choose OBS recording for gap repair"};
@@ -48,7 +49,7 @@ public sealed partial class Dashboard:Window {
                     program=pick.FileName;choose.Content=Path.GetFileName(program);
                 }
             };
-            var info=new TextBlock{TextWrapping=TextWrapping.Wrap,Text=$"{timeline.Gaps.Count} gaps · {timeline.Drops} dropped frames · {timeline.Freezes} freezes\nExport the master alone or select a fixed-layout recording. Check the estimated timing and rectangle in Preview."};
+            var info=new TextBlock{TextWrapping=TextWrapping.Wrap,Text=$"{timeline.Gaps.Count} gaps · {timeline.Drops} dropped frames · {timeline.Freezes} freezes\nExport the master alone or select a fixed-layout recording. Check the estimated timing and rectangle in Preview."+(timeline.LayoutChanged?"\nLayout varied or could not be inferred. Set a rectangle manually only for a fixed shot.":"")};
             var panel=new StackPanel{Spacing=10,Children={info,choose,offset,rect,audio}};
             var dialog=new ContentDialog{Title="Recovery",XamlRoot=Root.XamlRoot,Content=panel,PrimaryButtonText="Export copy",SecondaryButtonText="Preview",CloseButtonText="Cancel"};
             while(true){
