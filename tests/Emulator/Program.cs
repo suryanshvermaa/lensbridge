@@ -16,6 +16,24 @@ class Probe:Form {
             using var receiver=new Session(web.CoreWebView2,Console.WriteLine,Console.WriteLine);
             await receiver.Ready.WaitAsync(TimeSpan.FromSeconds(15));
             if(Path.GetFileName(fixture)=="socket-check"){await SocketCheck.Check(web);return;}
+            if(Path.GetFileName(fixture)=="obs-read-check"){
+                // Test the packaged Studio client against an explicitly selected
+                // local OBS instance. Never log the credential or scene names.
+                var password=System.Text.Json.JsonSerializer.Serialize(
+                    Environment.GetEnvironmentVariable("LB_TEST_OBS_PASSWORD")??throw new InvalidOperationException());
+                Environment.SetEnvironmentVariable("LB_TEST_OBS_PASSWORD",null);
+                await web.ExecuteScriptAsync($"studio=new StudioLink(new RTCPeerConnection(),{password});studio.open()");
+                try{
+                    for(int i=0;i<50;i++){
+                        await Task.Delay(200);
+                        if(await web.ExecuteScriptAsync("Boolean(studio.ready && studio.state.scenes.includes(studio.state.scene) && Number.isFinite(studio.state.elapsed))")=="true"){
+                            Console.WriteLine("PASS authenticated live OBS scene list and recording status");
+                            return;
+                        }
+                    }
+                    throw new TimeoutException();
+                }finally{await web.ExecuteScriptAsync("studio.close();studio=null");}
+            }
             if(Path.GetFileName(fixture)=="vision-check"){
                 await web.ExecuteScriptAsync("""
                 window.result='pending'
