@@ -53,6 +53,7 @@ async function offer(options={}){
  conn.onconnectionstatechange=()=>{
   if(conn!==pc)return
   const state=conn.connectionState
+  if(state==='failed'){studio?.close();studio=null}
   const text=state==='failed'?'Connection failed. Check hotspot or Wi-Fi and firewall, then pair again.':
    state==='connecting'?'Paired · checking video connection':state
   if(state==='failed'||state==='connecting'){

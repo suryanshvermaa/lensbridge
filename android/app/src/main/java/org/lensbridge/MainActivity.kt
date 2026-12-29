@@ -75,7 +75,8 @@ class MainActivity:ComponentActivity(){
                             })
                             val angle by Studio.angle.collectAsState()
                             val selected by Studio.selected.collectAsState()
-                            val ratio=selected?.let { if(angle%180==0)it.w.toFloat()/it.h else it.h.toFloat()/it.w } ?: 1f
+                            val output by Studio.output.collectAsState()
+                            val ratio=if(angle%180==0)output.first.toFloat()/output.second else output.second.toFloat()/output.first
                             val maxPreview=(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp*0.47f).dp
                             Box(Modifier.fillMaxWidth().heightIn(max=maxPreview),contentAlignment=androidx.compose.ui.Alignment.Center){
                               AndroidView(factory={context->SurfaceViewRenderer(context).also{

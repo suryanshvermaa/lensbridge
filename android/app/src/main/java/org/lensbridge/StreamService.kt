@@ -15,6 +15,7 @@ object Studio {
     val status=MutableStateFlow("Ready")
     val selected=MutableStateFlow<Mode?>(null)
     val angle=MutableStateFlow(0)
+    val output=MutableStateFlow(1280 to 720)
     val active=MutableStateFlow<StreamService?>(null)
     val metrics=MutableStateFlow("")
     val scanned=MutableStateFlow("")
@@ -72,7 +73,10 @@ class StreamService:Service() {
                 recovery.value=if(active.audioFailed)"Saved locally · audio incomplete" else "Master saved on phone"
                 command("finishTake"){put("id",active.id)}
                 if(ProgramOutput.state.value!=null)recover(active.video)
-            }else recovery.value="Could not finalize the master. Check available storage."
+            }else {
+                active.video.renameTo(java.io.File(active.video.absolutePath+".incomplete"))
+                recovery.value="Could not finalize the master. Check available storage."
+            }
         }
     }
     private val count=java.util.concurrent.atomic.AtomicInteger()
@@ -177,6 +181,7 @@ class StreamService:Service() {
             val video=f.createVideoTrack("phone",src)
             track=video
             Studio.selected.value=mode
+            Studio.output.value=mode.w to mode.h
             capture=Capture(this,mode,egl,src,::finish)
             capture!!.start()
             Studio.active.value=this
@@ -234,6 +239,7 @@ class StreamService:Service() {
         val target=modes(this).firstOrNull { it.id==current.mode.id && it.w>=w && it.h>=h } ?: return false
         if(target!=current.mode)switch(target)
         capture?.output=w to h
+        Studio.output.value=w to h
         return capture!=null
     }
     fun switch(mode:Mode){
@@ -243,6 +249,7 @@ class StreamService:Service() {
         capture=null
         runCatching {
             Studio.selected.value=mode
+            Studio.output.value=mode.w to mode.h
             capture=Capture(this,mode,Studio.egl.eglBaseContext,requireNotNull(source),::finish)
             capture!!.start()
         }.onFailure {finish("Cannot switch camera. Choose another mode.")}

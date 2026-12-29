@@ -179,6 +179,8 @@ class StudioLink{
   }).catch(e=>{this.state.message=e.message}).finally(()=>{this.queued--;this.publish()})
  }
  close(){
+  if(this.closed)return
+  this.closed=true
   this.log('disconnect');clearInterval(this.clock)
   this.effects.close()
   clearInterval(this.poll);clearInterval(this.refresh);clearTimeout(this.retry);clearTimeout(this.next)

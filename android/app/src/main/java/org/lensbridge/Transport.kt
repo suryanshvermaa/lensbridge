@@ -151,7 +151,10 @@ class Transport(val factory:PeerConnectionFactory,val scope:CoroutineScope,
     override fun onIceConnectionChange(state:PeerConnection.IceConnectionState){
         scope.launch {
             status("ICE · $state")
-            if(state==PeerConnection.IceConnectionState.FAILED) lost()
+            if(state==PeerConnection.IceConnectionState.FAILED){
+                ProgramOutput.state.value=null
+                lost()
+            }
         }
     }
     override fun onSignalingChange(state:PeerConnection.SignalingState){}
