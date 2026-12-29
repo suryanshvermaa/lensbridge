@@ -29,6 +29,26 @@ sealed class Session:IDisposable
 #endif
     readonly CoreWebView2SharedBuffer buffer;
     readonly ProgramFeed feed=new();
+#if EMULATOR_TEST
+    public static string RecoveryDirectory=>Path.Combine(AppContext.BaseDirectory,"TestMasters");
+#else
+    public static string RecoveryDirectory=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),"LensBridge");
+#endif
+    RecoveryStore? store;
+    async void Receive(JsonElement message){
+        var target=store;
+        if(target==null || !StudioEnabled)return;
+        string name="";
+        long? offset;
+        try{
+            name=message.GetProperty("name").GetString()!;
+            offset=await target.Receive(message);
+        }catch(Exception){
+            target.Dispose();offset=-1;
+            if(store==target)status("Master transfer failed. Check storage and resume from phone.");
+        }
+        if(store==target && offset.HasValue && !disposed)Send(new{type="recovery",name,offset});
+    }
     [StructLayout(LayoutKind.Sequential)]struct InputTime{public uint size,tick;}
     [DllImport("user32")]static extern bool GetLastInputInfo(ref InputTime info);
     [DllImport("kernel32")]static extern uint GetTickCount();
@@ -98,6 +118,8 @@ sealed class Session:IDisposable
         var m=doc.RootElement;
         string S(string name)=>m.GetProperty(name).GetString()!;
         switch(S("type")){
+            case "recovery":Receive(m.GetProperty("payload").Clone());break;
+            case "timeline":store?.Log(m.GetProperty("payload"));break;
             case "poll":
                 if(!StudioEnabled || monitor==null)break;
                 if(feed.Read()){
@@ -174,6 +196,7 @@ sealed class Session:IDisposable
                 return true;
             },async ()=>{
                 offer=new(TaskCreationOptions.RunContinuationsAsynchronously);
+                if(StudioEnabled)store=new RecoveryStore(RecoveryDirectory);
                 if(StudioEnabled && monitor==null){
                     monitor=web.Environment.CreateSharedBuffer(640*640*4);
                     web.PostSharedBufferToScript(monitor,CoreWebView2SharedBufferAccess.ReadOnly,"{\"program\":true}");
@@ -208,6 +231,7 @@ sealed class Session:IDisposable
         offer?.TrySetCanceled();
         offer=null;
         feed.Dispose();
+        store?.Dispose();store=null;
         if(ready.Task.IsCompletedSuccessfully) Send(new{type="stop"});
         phoneStats="";status("Stopped");stats("");
     }

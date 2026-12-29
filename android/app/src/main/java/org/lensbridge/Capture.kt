@@ -55,6 +55,7 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
     private val sensor=c[C.SENSOR_ORIENTATION] ?: 0
     private var adjustment=0
     @Volatile var output=mode.w to mode.h
+    @Volatile var master:Master?=null
     private val listener=object:DisplayManager.DisplayListener{
         override fun onDisplayAdded(id:Int){}
         override fun onDisplayRemoved(id:Int){}
@@ -74,6 +75,7 @@ class Capture(val context:Context,val mode:Mode,egl:EglBase.Context,val source:V
         helper.startListening { frame ->
             val normalized=cameraFrame(frame,mode.front,sensor)
             try {
+                master?.frame(normalized)
                 val (w,h)=output
                 if(w==mode.w && h==mode.h)source.capturerObserver.onFrameCaptured(normalized)
                 else {

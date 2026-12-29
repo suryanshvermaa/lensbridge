@@ -32,6 +32,49 @@ class StreamService:Service() {
     private var capture:Capture?=null
     var track:VideoTrack?=null
     var scanning=false
+    @Volatile private var master:Master?=null
+    @Volatile private var muted=false
+    val recording=MutableStateFlow(false)
+    val recovery=MutableStateFlow("")
+    private var transferJob:Job?=null
+    fun takes()=Master.directory(this).listFiles().orEmpty().filter {
+        it.extension=="mp4" && it!=master?.video && it.length()>0
+    }.sortedByDescending{it.lastModified()}
+    fun recover(video:java.io.File){
+        val peer=transport ?: return
+        if(transferJob?.isActive==true){recovery.value="Transfer running. Retry when it finishes.";return}
+        transferJob=scope.launch{
+            val task=Recovery(peer){recovery.value=it}
+            peer.transfer=task
+            try{
+                task.upload(video)
+                val audio=java.io.File(video.parentFile,video.nameWithoutExtension+".pcm")
+                if(audio.length()>0)task.upload(audio)
+                recovery.value="Master verified on Windows"
+            }catch(e:Exception){recovery.value="Saved locally. Pair with Studio enabled and resume this take."}
+            finally{peer.transfer=null}
+        }
+    }
+    fun toggleMaster(){
+        val camera=capture ?: return
+        val active=master
+        if(active==null){
+            runCatching{
+                val take=Master(this,camera.mode,Studio.angle.value)
+                take.begin()
+                master=take;camera.master=take;recording.value=true
+                recovery.value="Local master recording · "+camera.mode.w+" × "+camera.mode.h
+                command("take"){put("id",take.id);put("start",take.startedAt)}
+            }.onFailure{recovery.value="Recorder unavailable. Check storage or choose another camera."}
+        }else{
+            camera.master=null;master=null;recording.value=false
+            if(runCatching{active.end()}.getOrDefault(false)){
+                recovery.value=if(active.audioFailed)"Saved locally · audio incomplete" else "Master saved on phone"
+                command("finishTake"){put("id",active.id)}
+                if(ProgramOutput.state.value!=null)recover(active.video)
+            }else recovery.value="Could not finalize the master. Check available storage."
+        }
+    }
     private val count=java.util.concurrent.atomic.AtomicInteger()
     private val meter=VideoSink {count.incrementAndGet()}
     private var lastScan=0L
@@ -116,13 +159,18 @@ class StreamService:Service() {
                 Studio.initialized=true
             }
             val egl=Studio.egl.eglBaseContext
-            val f=PeerConnectionFactory.builder()
+            val adm=if(mic)org.webrtc.audio.JavaAudioDeviceModule.builder(this)
+                .setInputSampleRate(48000).setUseStereoInput(false).setSamplesReadyCallback{samples->
+                    master?.samples(samples.data,muted)
+                }.createAudioDeviceModule() else null
+            val f=try{PeerConnectionFactory.builder()
+                .apply{if(adm!=null)setAudioDeviceModule(adm)}
                 // Android's default network can be cellular while the PC is on
                 // the phone's downstream hotspot. Let ICE enumerate interfaces
                 // and use the kernel's routes just like the pairing socket.
                 .setOptions(PeerConnectionFactory.Options().apply { disableNetworkMonitor=true })
                 .setVideoEncoderFactory(if(mode.software) requireNotNull(SoftwareAvc.find()) else HardwareVideoEncoderFactory(egl,true,true))
-                .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl)).createPeerConnectionFactory()
+                .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl)).createPeerConnectionFactory()}finally{adm?.release()}
             factory=f
             val src=f.createVideoSource(false)
             source=src
@@ -151,6 +199,7 @@ class StreamService:Service() {
                         val size=if(Studio.angle.value%180==0)"$w × $h" else "$h × $w"
                         Studio.metrics.value="Camera ${m.id} · $size · $fps fps · $battery% · thermal $thermal"
                         transport?.telemetry(Studio.metrics.value)
+                        if(master!=null && Master.directory(this@StreamService).usableSpace<100_000_000)toggleMaster()
                     }
                 }
                 val invitation=Invitation(requireNotNull(intent.getStringExtra("code")))
@@ -160,7 +209,10 @@ class StreamService:Service() {
                     audio=f.createAudioTrack("microphone",sound)
                 }
                 Studio.status.value="Approve on ${invitation.host}"
-                val peer=Transport(f,scope,::control,{Studio.status.value=it},{finish("ICE failed. Check Wi-Fi or hotspot and PC firewall, then pair again.")})
+                val peer=Transport(f,scope,::control,{Studio.status.value=it},{
+                    if(master!=null)Studio.status.value="Disconnected · master still recording. Finish the take before pairing again."
+                    else finish("ICE failed. Check Wi-Fi or hotspot and PC firewall, then pair again.")
+                })
                 transport=peer
                 scope.launch {
                     try { invitation.exchange {peer.answer(it,video,audio)} }
@@ -177,6 +229,7 @@ class StreamService:Service() {
         return START_NOT_STICKY
     }
     fun resize(w:Int,h:Int):Boolean{
+        if(master!=null)return false
         val current=capture ?: return false
         val target=modes(this).firstOrNull { it.id==current.mode.id && it.w>=w && it.h>=h } ?: return false
         if(target!=current.mode)switch(target)
@@ -184,6 +237,7 @@ class StreamService:Service() {
         return capture!=null
     }
     fun switch(mode:Mode){
+        if(master!=null){recovery.value="Finish your take before switching cameras.";return}
         require(!scanning)
         capture?.close()
         capture=null
@@ -197,12 +251,14 @@ class StreamService:Service() {
         if(name=="mute"){
             require(value==1.0 || value==0.0)
             check(requireNotNull(audio).setEnabled(value==0.0))
+            muted=value==1.0
             return value
         }
         return requireNotNull(capture).control(name,value)
     }
     fun finish(message:String){Studio.status.value=message;stopSelf()}
     override fun onDestroy(){
+        if(master!=null)toggleMaster()
         scope.cancel()
         Studio.active.value=null
         Studio.selected.value=null

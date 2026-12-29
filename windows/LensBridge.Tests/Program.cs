@@ -55,3 +55,22 @@ if(LocalOffer.WithAdapter(upstream+other+end,hotspot,true)!=expected ||
    LocalOffer.WithAdapter(upstream,IPAddress.Parse("8.8.8.8"),true)!=upstream)
     throw new Exception("Incorrect tethered phone candidate");
 Console.WriteLine("PASS hotspot UDP alternative restricted to approved private peer");
+var dir=Directory.CreateTempSubdirectory("lb-recovery-");
+try{
+    using var files=new RecoveryStore(dir.FullName);
+    var name=Guid.NewGuid()+".mp4";
+    var content=RandomNumberGenerator.GetBytes(45000);
+    string hash=Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
+    var begin=JsonSerializer.SerializeToElement(new{name,size=content.Length,hash});
+    if(await files.Receive(begin)!=0)throw new Exception();
+    var first=JsonSerializer.SerializeToElement(new{name,at=0,data=content[..32000],ack=true});
+    if(await files.Receive(first)!=32000)throw new Exception();
+    files.Dispose();
+    if(await files.Receive(begin)!=32000)throw new Exception("Partial resume failed");
+    try{await files.Receive(first);throw new Exception("Replayed bytes");}catch(InvalidDataException){}
+    var last=JsonSerializer.SerializeToElement(new{name,at=32000,data=content[32000..],ack=true});
+    if(await files.Receive(last)!=content.Length || await files.Receive(begin)!=content.Length)throw new Exception();
+    if(!File.ReadAllBytes(Path.Combine(dir.FullName,name)).SequenceEqual(content))throw new Exception();
+    try{await files.Receive(JsonSerializer.SerializeToElement(new{name="../a.mp4"}));throw new Exception();}catch(InvalidDataException){}
+    Console.WriteLine("PASS interrupted master transfer, offsets, hash, idempotence and filename constraints");
+}finally{dir.Delete(true);}

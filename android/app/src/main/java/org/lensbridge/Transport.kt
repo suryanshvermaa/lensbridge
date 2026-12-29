@@ -66,6 +66,7 @@ class Transport(val factory:PeerConnectionFactory,val scope:CoroutineScope,
     private var channel:DataChannel?=null
     private var sender:RtpSender?=null
     private var program:VideoTrack?=null
+    var transfer:Recovery?=null
     override fun onAddTrack(receiver:RtpReceiver,streams:Array<MediaStream>){
         val track=receiver.track() as? VideoTrack ?: return
         program=track
@@ -116,6 +117,14 @@ class Transport(val factory:PeerConnectionFactory,val scope:CoroutineScope,
                     val result=JSONObject().put("version",1).put("type","camera.control.result")
                     runCatching {
                         val msg=JSONObject(data.decodeToString())
+                        if(msg.optString("type")=="recovery"){
+                            transfer?.replies?.trySend(msg)
+                            return@launch
+                        }
+                        if(msg.optString("type")=="clock"){
+                            send(msg.put("phone",System.currentTimeMillis()))
+                            return@launch
+                        }
                         if(msg.optString("type")=="studio.state"){
                             ProgramOutput.state.value=msg
                             return@launch

@@ -48,9 +48,10 @@ class Probe:Form {
                 board.Save(file,System.Drawing.Imaging.ImageFormat.Png);
                 Console.WriteLine("Fixture ready");
             },remote=>Task.FromResult(remote=="127.0.0.1"));
-            for(int i=0;i<150;i++){
+            for(int i=0;i<(receiver.StudioEnabled?420:150);i++){
                 await Task.Delay(1000);
                 if(i%5==0)Console.WriteLine($"frames={receiver.Frames}, audio={receiver.AudioBlocks}");
+                if(receiver.StudioEnabled && i%10==0)Console.WriteLine(await web.ExecuteScriptAsync("JSON.stringify([studio?.state.live,studio?.state.obs,studio?.state.message,studio?.best])"));
                 if(i==10 && receiver.Frames>0)receiver.Control("bitrate",2);
                 if(i>40 && receiver.Frames==0)break;
             }

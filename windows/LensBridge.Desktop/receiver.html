@@ -41,10 +41,12 @@ async function offer(options={}){
  dc=conn.createDataChannel('controls')
  dc.onopen=()=>{if(pc===conn)studio?.start()}
  dc.onmessage=e=>{
-  if(conn!==pc||typeof e.data!=='string'||e.data.length>16384)return
+  if(conn!==pc||typeof e.data!=='string'||e.data.length>50000)return
   try{
    const msg=JSON.parse(e.data)
-   if(msg.type==='studio')studio?.command(msg)
+   if(msg.type==='recovery'&&studio)send('recovery',{payload:msg})
+   else if(msg.type==='clock'&&studio)studio.sync(msg)
+   else if(msg.type==='studio')studio?.command(msg)
    else send('response',{text:e.data})
   }catch{}
  }
@@ -96,6 +98,7 @@ async function offer(options={}){
    if(r.type!=='inbound-rtp'||r.kind!=='video')continue
    const rate=last?8*(r.bytesReceived-last.bytesReceived)/(r.timestamp-last.timestamp)/1000:0
    last=r
+   if(studio?.take)studio.log('stats',Date.now(),{drops:r.framesDropped,lost:r.packetsLost,freezes:r.freezeCount,decoded:r.framesDecoded})
    send('stats',{text:(video.videoWidth||r.frameWidth||0)+' × '+(video.videoHeight||r.frameHeight||0)+'   ·   '+(r.framesPerSecond||0)+' fps   ·   '+rate.toFixed(2)+' Mbps   ·   jitter '+Math.round(r.jitter*1000)+' ms   ·   '+r.packetsLost+' lost'})
   }
  },1000)
@@ -119,6 +122,7 @@ function legacy(conn){
  const w=video.videoWidth,h=video.videoHeight
  if(!fits(w,h))return
  draw(video,w,h)
+ studio?.decodedFrame()
  busy=true
  send('frame',{w,h})
 }
@@ -144,6 +148,7 @@ async function pump(conn,track){
      }catch{direct=false}
     }
     if(!copied)draw(frame,w,h)
+    studio?.decodedFrame()
     if(pc===conn)send('frame',{w,h})
     else busy=false
    }finally{frame.close()}
@@ -158,6 +163,7 @@ host.addEventListener('message',async e=>{
  try{
   if(m.type==='offer')await offer(m)
   if(m.type==='program')studio?.frame(m)
+  if(m.type==='recovery'&&studio&&dc?.readyState==='open')dc.send(JSON.stringify(m))
   if(m.type==='answer'){
    const conn=pc
    await conn.setRemoteDescription(m)

@@ -90,7 +90,17 @@ class MainActivity:ComponentActivity(){
                                 preview?.let {current.track?.removeSink(it);it.release()}
                                 preview=null
                             }}
-                            Button(onClick={current.finish("Stopped")}){Text("Stop")}
+                            if(!current.scanning){
+                                val taking by current.recording.collectAsState()
+                                val note by current.recovery.collectAsState()
+                                Button(onClick={current.toggleMaster()}){Text(if(taking)"● Finish master" else "Record local master")}
+                                if(note.isNotEmpty())Text(note)
+                                if(!taking && program!=null){
+                                    val takes=remember(note){current.takes().associateBy{it.name.take(8)+" · "+java.util.Date(it.lastModified())}}
+                                    if(takes.isNotEmpty())Choice("Resume or copy master to this PC",takes.keys.toList()){current.recover(takes.getValue(it))}
+                                }
+                            }
+                            Button(onClick={current.finish("Stopped")}){Text("Stop stream")}
                             if(!current.scanning){
                                 var offset by remember(selected) {mutableIntStateOf(0)}
                                 TextButton(onClick={offset=(offset+90)%360;current.control("rotation",offset.toDouble())}){

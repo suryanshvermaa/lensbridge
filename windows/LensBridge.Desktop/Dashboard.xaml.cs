@@ -115,7 +115,7 @@ public sealed partial class Dashboard:Window {
         session.StudioEnabled=Remote.IsOn;
         session.ObsPassword=Remote.IsOn?ObsKey.Password:"";
         await session.Connect(ip,ShowCode,async remote=>{
-            var dialog=new ContentDialog{XamlRoot=Root.XamlRoot,Title="Allow phone at "+remote+"?",Content=session.StudioEnabled?"Share OBS Program, recording controls, scene and microphone access with this phone.":"Receive phone camera and optional microphone.",PrimaryButtonText="Allow",CloseButtonText="Reject"};
+            var dialog=new ContentDialog{XamlRoot=Root.XamlRoot,Title="Allow phone at "+remote+"?",Content=session.StudioEnabled?"Share OBS Program, recording controls, scenes and microphone controls. Accept master recordings in Videos / LensBridge.":"Receive phone camera and optional microphone.",PrimaryButtonText="Allow",CloseButtonText="Reject"};
             return await dialog.ShowAsync()==ContentDialogResult.Primary;
         });
     }

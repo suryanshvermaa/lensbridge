@@ -18,14 +18,43 @@ class StudioLink{
   this.last=0
  }
  start(){
+  this.checkClock()
+  this.clock=setInterval(()=>this.checkClock(),3000)
   this.open()
   this.poll=setInterval(()=>{
+   if(this.take && Date.now()-this.decoded>500 && !this.stalled){
+    this.stalled=true;this.log('gap',this.decoded)
+   }
    if(performance.now()-this.last>800){this.last=performance.now();send('poll')}
    this.publish()
   },250)
   this.refresh=setInterval(()=>this.update(),1400)
   this.last=performance.now()
   send('poll')
+ }
+ checkClock(){
+  if(dc?.readyState==='open')dc.send(JSON.stringify({type:'clock',sent:Date.now()}))
+ }
+ sync(m){
+  const now=Date.now(),rtt=now-m.sent
+  if(rtt>=0&&rtt<(this.best??1000)&&Number.isFinite(m.phone)){
+   this.best=rtt;this.offset=m.phone-now+rtt/2
+  }
+ }
+ log(event,at=Date.now(),extra={}){
+  if(!this.take||studio!==this)return
+  const ms=Math.max(0,Math.round(at+(this.offset||0)-this.take.start))
+  const {scene,recording,paused,elapsed}=this.state
+  send('timeline',{payload:{event,ms,id:this.take.id,scene,recording,paused,elapsed,rtt:this.best,...extra}})
+ }
+ decodedFrame(){
+  if(!this.take)return
+  const now=Date.now()
+  if(this.stalled||now-this.decoded>500){
+   if(!this.stalled)this.log('gap',this.decoded)
+   this.log('resume',now)
+  }
+  this.stalled=false;this.decoded=now
  }
  publish(){
   if(this===studio && dc?.readyState==='open' && dc.bufferedAmount<32768)
@@ -128,6 +157,10 @@ class StudioLink{
   await this.call('SetSceneItemTransform',{sceneName,sceneItemId:item.sceneItemId,sceneItemTransform:next})
  }
  command(m){
+  if(m.action==='take'&&/^[a-f0-9-]{36}$/.test(m.id)&&Number.isSafeInteger(m.start)){
+   this.take=m;this.decoded=Date.now();this.stalled=false;this.log('start');return
+  }
+  if(m.action==='finishTake'){this.log('end');this.take=null;return}
   if(m.action==='director'){this.director.configure(m);return}
   if(m.action==='scene'&&!m.automatic)this.director.override()
   if(m.action==='background'){this.effects.configure(m);return}
@@ -146,6 +179,7 @@ class StudioLink{
   }).catch(e=>{this.state.message=e.message}).finally(()=>{this.queued--;this.publish()})
  }
  close(){
+  this.log('disconnect');clearInterval(this.clock)
   this.effects.close()
   clearInterval(this.poll);clearInterval(this.refresh);clearTimeout(this.retry);clearTimeout(this.next)
   this.poll=null
