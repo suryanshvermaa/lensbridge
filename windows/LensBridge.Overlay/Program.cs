@@ -44,6 +44,12 @@ sealed class MonitorWindow:Form{
     readonly ProgramFeed feed=new();
     readonly System.Windows.Forms.Timer timer=new(){Interval=45};
     readonly NotifyIcon tray=new(){Text="LensBridge Program",ContextMenuStrip=new()};
+    readonly Button dismiss=new(){
+        Text="×",AccessibleName="Close monitor",TabStop=false,Visible=false,
+        FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(21,32,44),ForeColor=Color.White,
+        Cursor=Cursors.Hand,TextAlign=ContentAlignment.MiddleCenter,
+        FlatAppearance={BorderSize=0,MouseOverBackColor=Color.FromArgb(185,42,59)}
+    };
     Bitmap? frame;
     bool locked,protectedWindow,hotkey;
     double aspect=16d/9;
@@ -60,6 +66,16 @@ sealed class MonitorWindow:Form{
         var screen=Screen.PrimaryScreen!.WorkingArea;
         Location=new(screen.Right-Width-20,screen.Top+20);
         BackColor=Color.FromArgb(12,19,28);
+        dismiss.Font=new Font("Segoe UI",15f,FontStyle.Regular);
+        dismiss.Click+=(_,_)=>Close();
+        Controls.Add(dismiss);
+        void PlaceClose(){
+            int side=32*DeviceDpi/96,margin=10*DeviceDpi/96;
+            dismiss.SetBounds(ClientSize.Width-side-margin,margin,side,side);
+        }
+        PlaceClose();
+        ClientSizeChanged+=(_,_)=>PlaceClose();
+        DpiChanged+=(_,_)=>PlaceClose();
         tray.Icon=Icon;
         tray.DoubleClick+=(_,_)=>Unlock();
         tray.ContextMenuStrip!.Items.Add("Unlock and show",null,(_,_)=>Unlock());
@@ -69,6 +85,7 @@ sealed class MonitorWindow:Form{
         tray.Visible=true;
         timer.Tick+=(_,_)=>{
             CheckSwitcher();
+            dismiss.Visible=Visible && !locked && drag==null && ClientRectangle.Contains(PointToClient(Cursor.Position));
             if(WindowState==FormWindowState.Minimized || !protectedWindow)return;
             if(feed.Read()){
                 if(frame?.Width!=feed.Width || frame.Height!=feed.Height){
