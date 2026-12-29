@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="LensBridge" Manufacturer="LensBridge" Language="1033"
-           Version="0.2.2" UpgradeCode="95EE461D-52F5-4267-A6AB-2BDD49D55D41">
+           Version="0.2.3" UpgradeCode="95EE461D-52F5-4267-A6AB-2BDD49D55D41">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="medium"/>
     <MajorUpgrade Schedule="afterInstallInitialize"

@@ -2,6 +2,38 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 namespace LensBridge;
 sealed class MonitorWindow:Form{
+    [DllImport("user32")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,System.Text.StringBuilder name,int max);
+    [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(IntPtr h,int attribute,ref int value,int size);
+    protected override bool ShowWithoutActivation=>true;
+    protected override CreateParams CreateParams{
+        get{
+            var cp=base.CreateParams;
+            // TOOLWINDOW and NOACTIVATE exclude the monitor from the switcher
+            // and keep focus on the app underneath while dragging.
+            cp.ExStyle=(cp.ExStyle & ~0x40000)|0x80|0x08000000;
+            return cp;
+        }
+    }
+    bool switching;
+    long showAfter;
+    readonly System.Text.StringBuilder foregroundClass=new(128);
+    static bool Down(int key)=>GetAsyncKeyState(key)<0;
+    void CheckSwitcher(){
+        long now=Environment.TickCount64;
+        bool chord=Down(0x12)||Down(0x5b)||Down(0x5c)||(Down(0x11)&&Down(9));
+        var foreground=GetForegroundWindow();
+        bool taskView=GetClassName(foreground,foregroundClass,foregroundClass.Capacity)>0 &&
+            foregroundClass.ToString() is "MultitaskingViewFrame" or "TaskSwitcherWnd" or "XamlExplorerHostIslandWindow";
+        if(chord||taskView){
+            showAfter=now+220;
+            if(!switching && Visible){switching=true;Hide();}
+        }else if(switching && now>=showAfter){
+            switching=false;
+            Protect();Show();TopMost=true;
+        }
+    }
     [DllImport("user32")] static extern bool SetWindowDisplayAffinity(IntPtr h,uint mode);
     [DllImport("user32")] static extern bool GetWindowDisplayAffinity(IntPtr h,out uint mode);
     [DllImport("user32")] static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);
@@ -36,6 +68,7 @@ sealed class MonitorWindow:Form{
         tray.ContextMenuStrip.Items.Add("Close monitor",null,(_,_)=>Close());
         tray.Visible=true;
         timer.Tick+=(_,_)=>{
+            CheckSwitcher();
             if(WindowState==FormWindowState.Minimized || !protectedWindow)return;
             if(feed.Read()){
                 if(frame?.Width!=feed.Width || frame.Height!=feed.Height){
@@ -52,6 +85,9 @@ sealed class MonitorWindow:Form{
     protected override void OnHandleCreated(EventArgs e){
         base.OnHandleCreated(e);
         hotkey=RegisterHotKey(Handle,1,0x4003,(uint)Keys.L);
+        int enabled=1;
+        DwmSetWindowAttribute(Handle,11,ref enabled,4);
+        DwmSetWindowAttribute(Handle,12,ref enabled,4);
         Protect();
     }
     void Protect(){
@@ -77,7 +113,7 @@ sealed class MonitorWindow:Form{
         }
         Protect();
     }
-    void Unlock(){if(locked)Toggle();WindowState=FormWindowState.Normal;Show();Activate();}
+    void Unlock(){if(locked)Toggle();WindowState=FormWindowState.Normal;if(!switching)Show();}
     Size PictureSize(int width){
         var screen=Screen.FromControl(this).WorkingArea;
         int max=Math.Max(1,Math.Min(screen.Width,(int)(screen.Height*aspect)));
