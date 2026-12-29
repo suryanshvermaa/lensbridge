@@ -21,6 +21,12 @@ $shortcut.SetAttribute('Icon','LensBridge.ico')
 $shortcut.SetAttribute('Directory','ProgramMenuFolder')
 $shortcut.SetAttribute('Advertise','yes')
 $shortcut.SetAttribute('WorkingDirectory','DesktopFiles')
+$overlay=$manifest.SelectSingleNode('//*[local-name()="File" and @Source="$(var.Desktop)\LensBridge.Overlay.exe"]')
+if(!$overlay){throw 'Overlay missing'}
+$monitor=$shortcut.CloneNode($true)
+$monitor.SetAttribute('Id','MonitorMenu')
+$monitor.SetAttribute('Name','LensBridge Monitor')
+[void]$overlay.AppendChild($monitor)
 [void]$exe.AppendChild($shortcut)
 $manifest.Save("$work\Files.wxs")
 & "$wix\candle.exe" -nologo -arch x64 "-dBundle=$stage" "-dDesktop=$stage\desktop" "-dLicenseRtf=$work\license.rtf" -out "$work\" windows/LensBridge.Installer/Product.wxs "$work\Files.wxs"

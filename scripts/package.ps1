@@ -7,6 +7,9 @@ $stage=Join-Path 'build' ("bundle-"+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 New-Item -ItemType Directory -Path out -Force | Out-Null
 Copy-Item -LiteralPath $desktop -Destination "$stage/desktop" -Recurse
+& dotnet build windows/LensBridge.Overlay -c Release -p:NuGetAudit=false
+if($LASTEXITCODE){throw 'Overlay build failed'}
+Copy-Item windows/LensBridge.Overlay/bin/Release/net10.0-windows/LensBridge.Overlay.* "$stage/desktop"
 Copy-Item 'windows/LensBridge.Installer/*.ps1','build/Release/LensCamera.dll','build/Release/camera.exe','build/obs-plugin/Release/lensbridge-obs.dll','LICENSE','THIRD_PARTY_NOTICES.md','README.md' -Destination $stage
 Copy-Item windows/LensBridge.VirtualCamera/LICENSE "$stage/VCamSample-LICENSE"
 Copy-Item docs "$stage/docs" -Recurse

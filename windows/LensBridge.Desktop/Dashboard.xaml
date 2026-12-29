@@ -30,7 +30,8 @@
    <NumberBox x:Name="Value" Header="Value" Value="1" SmallChange="0.1" SpinButtonPlacementMode="Inline"/>
    <Button Content="Apply" Click="Apply" HorizontalAlignment="Stretch"/>
    <ToggleSwitch Header="Mirror" x:Name="Mirror" Toggled="Transform"/>
-   <ToggleSwitch x:Name="TrayMode" Header="Close to tray"/>
+   <ToggleSwitch x:Name="TrayMode" Header="Close to tray" IsOn="True"/>
+   <Button Content="Floating OBS monitor" Click="Overlay" HorizontalAlignment="Stretch"/>
    <ToggleSwitch Header="Vertical flip" x:Name="Flip" Toggled="Transform"/>
   </StackPanel>
  </ScrollViewer>

@@ -30,17 +30,22 @@ public sealed partial class Dashboard:Window {
     }
     readonly Forms.NotifyIcon tray=new(){Text="LensBridge",Icon=new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory,"LensBridge.ico"),32,32),ContextMenuStrip=new()};
     bool exiting;
+    void Overlay(object sender,RoutedEventArgs e){
+        try{System.Diagnostics.Process.Start(Path.Combine(AppContext.BaseDirectory,"LensBridge.Overlay.exe"));}
+        catch(Exception){model.State="Overlay unavailable. Check your installation.";}
+    }
     void SetupTray(){
         void Restore(){AppWindow.Show();Activate();}
         void Menu(string label,Action action)=>tray.ContextMenuStrip!.Items.Add(label,null,(_,_)=>DispatcherQueue.TryEnqueue(()=>action()));
         Menu("Open LensBridge",Restore);
+        Menu("Floating OBS monitor",()=>Overlay(this,null!));
         Menu("Pair phone",()=>{Restore();Pair(this,null!);});
         Menu("Stop",()=>Stop(this,null!));
         Menu("Exit",()=>{exiting=true;Close();});
         tray.DoubleClick+=(_,_)=>DispatcherQueue.TryEnqueue(Restore);
         tray.Visible=true;
         AppWindow.Closing+=(_,args)=>{
-            if(!exiting && TrayMode.IsOn){args.Cancel=true;AppWindow.Hide();}
+            if(!exiting && TrayMode.IsOn && !Environment.GetCommandLineArgs().Contains("--smoke")){args.Cancel=true;AppWindow.Hide();}
         };
     }
     public Dashboard(){
