@@ -20,6 +20,7 @@ class Master(context:Context,private val mode:Mode,private val angle:Int){
     val audio=File(root,"$id.pcm")
     private val renderer=EglRenderer("Master")
     private val recorder=MediaRecorder()
+    private var software:AvcFile?=null
     private val writer=Executors.newSingleThreadExecutor()
     private val slots=Semaphore(64)
     @Volatile private var running=false
@@ -34,6 +35,13 @@ class Master(context:Context,private val mode:Mode,private val angle:Int){
     fun begin(){
         try{
             check(root.usableSpace>150_000_000)
+            if(mode.software){
+                software=AvcFile(mode,angle,video)
+                start=SystemClock.elapsedRealtime()
+                startedAt=System.currentTimeMillis()
+                running=true
+                return
+            }
             recorder.apply{
                 setVideoSource(MediaRecorder.VideoSource.SURFACE)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -53,7 +61,7 @@ class Master(context:Context,private val mode:Mode,private val angle:Int){
         }catch(e:Exception){release();throw e}
     }
     fun frame(frame:VideoFrame){
-        if(running)renderer.onFrame(VideoFrame(frame.buffer,angle,frame.timestampNs))
+        if(running)software?.submit(frame)?:renderer.onFrame(VideoFrame(frame.buffer,angle,System.nanoTime()))
     }
     @Synchronized fun samples(data:ByteArray,muted:Boolean){
         if(!running||audioFailed||!slots.tryAcquire())return
@@ -70,12 +78,12 @@ class Master(context:Context,private val mode:Mode,private val angle:Int){
     }
     @Synchronized fun end():Boolean{
         running=false
-        val ok=runCatching{recorder.stop()}.isSuccess
+        val ok=runCatching{software?.finish()?:run{recorder.stop();true}}.getOrDefault(false)
         release()
         return ok && video.length()>0
     }
     private fun release(){
-        runCatching{renderer.release()}
+        if(software==null)runCatching{renderer.release()}
         runCatching{recorder.release()}
         writer.shutdown()
         writer.awaitTermination(3,java.util.concurrent.TimeUnit.SECONDS)

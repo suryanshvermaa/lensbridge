@@ -6,7 +6,7 @@ import android.media.MediaCodecList
 // The pinned WebRTC SDK filters software MediaCodec implementations out of
 // HardwareVideoEncoderFactory. Reuse its AVC wrapper, with byte-buffer input,
 // when Android exposes no hardware AVC encoder (including the stock emulator).
-internal class SoftwareAvc private constructor(val codec:MediaCodecInfo, private val color:Int): VideoEncoderFactory {
+internal class SoftwareAvc private constructor(val codec:MediaCodecInfo, val color:Int): VideoEncoderFactory {
     companion object {
         fun find():SoftwareAvc? {
             for (codec in MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos) {
