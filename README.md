@@ -16,6 +16,8 @@ flowchart LR
 
 ## Studio 0.2
 
+Start with the [app setup guide](.md/APP_SETUP.md) and [OBS plugin setup guide](.md/OBS_PLUGIN_SETUP.md).
+
 See the [Studio guide](docs/studio.md) for Android Program monitoring, OBS controls, background effects, local masters, FFmpeg recovery, scene suggestions and the floating Windows monitor. Select the OBS feature during MSI setup. Enable sharing before pairing to grant Studio access.
 
 ## Try the development build

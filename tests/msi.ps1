@@ -31,7 +31,7 @@ if($process.ExitCode){throw "Administrative extraction failed. See $log"}
 foreach($entry in 'LensBridge\camera.exe','LensBridge\LensCamera.dll','LensBridge\desktop\LensBridge.exe','LensBridge\desktop\web\receiver.html','obs-studio\plugins\lensbridge-obs\bin\64bit\lensbridge-obs.dll'){
     if(!(Get-Item -LiteralPath (Join-Path $dest $entry)).Length){throw "Missing $entry"}
 }
-foreach($entry in 'web\vision\selfie_segmenter.tflite','web\vision\hand_landmarker.task','web\studio.js','web\director.js','web\effects.js','web\vision-worker.js'){
+foreach($entry in '.md\APP_SETUP.md','.md\OBS_PLUGIN_SETUP.md','web\vision\selfie_segmenter.tflite','web\vision\hand_landmarker.task','web\studio.js','web\director.js','web\effects.js','web\vision-worker.js','web\camera-style.js'){
     if(!(Get-Item -LiteralPath (Join-Path "$dest\LensBridge\desktop" $entry)).Length){throw "Missing $entry"}
 }
 $overlay=Start-Process -FilePath "$dest\LensBridge\desktop\LensBridge.Overlay.exe" -ArgumentList '--smoke' -WindowStyle Hidden -PassThru

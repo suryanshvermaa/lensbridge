@@ -10,6 +10,8 @@ $stage=Join-Path 'build' ("bundle-"+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 New-Item -ItemType Directory -Path out -Force | Out-Null
 Copy-Item -LiteralPath $desktop -Destination "$stage/desktop" -Recurse
+Copy-Item -LiteralPath '.md' -Destination "$stage/.md" -Recurse
+Copy-Item -LiteralPath '.md' -Destination "$stage/desktop/.md" -Recurse
 & dotnet build windows/LensBridge.Overlay -c Release -p:NuGetAudit=false
 if($LASTEXITCODE){throw 'Overlay build failed'}
 Copy-Item windows/LensBridge.Overlay/bin/Release/net10.0-windows/LensBridge.Overlay.* "$stage/desktop"
@@ -36,7 +38,8 @@ function Write-Zip([string]$name,[string]$source,[string[]]$items){
     Move-Item -LiteralPath $temp -Destination "out/$name.zip" -Force
 }
 Write-Zip 'LensBridge-Windows-x64' $stage
-Write-Zip 'LensBridge-OBS-33-x64' $stage @('lensbridge-obs.dll','LICENSE','THIRD_PARTY_NOTICES.md','docs/obs-plugin.md')
+Write-Zip 'LensBridge-OBS-33-x64' $stage @('lensbridge-obs.dll','LICENSE','THIRD_PARTY_NOTICES.md','docs/obs-plugin.md','.md/OBS_PLUGIN_SETUP.md','.md/APP_SETUP.md')
+Write-Zip 'LensBridge-Monitor-0.2.4-x64' "$stage/desktop" @('LensBridge.Overlay.exe','LensBridge.Overlay.dll','LensBridge.Overlay.deps.json','LensBridge.Overlay.runtimeconfig.json','.md/APP_SETUP.md','.md/OBS_PLUGIN_SETUP.md')
 Write-Zip 'LensBridge-Portable-x64' "$stage/desktop"
 if($Android){Copy-Item android/app/build/outputs/apk/debug/app-debug.apk out/LensBridge-debug.apk}
 & "$PSScriptRoot/msi.ps1" -Bundle $stage
