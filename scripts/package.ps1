@@ -3,6 +3,9 @@ $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot)
 $desktop='windows/LensBridge.Desktop/bin/x64/Release/net10.0-windows10.0.26100.0/win-x64'
 if(Test-Path "$desktop/loopback.js"){throw 'Rebuild without Integration before packaging.'}
+foreach($asset in 'vision.js','selfie_segmenter.tflite','hand_landmarker.task','vision_wasm_internal.wasm'){
+    if(!(Test-Path "$desktop/web/vision/$asset")){throw 'Run scripts/vision.ps1 and rebuild the receiver first.'}
+}
 $stage=Join-Path 'build' ("bundle-"+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 New-Item -ItemType Directory -Path out -Force | Out-Null

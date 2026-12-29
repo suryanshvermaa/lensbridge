@@ -14,6 +14,10 @@ flowchart LR
   WinUI -->|DataChannel| Camera2
 ```
 
+## Studio 0.2
+
+See the [Studio guide](docs/studio.md) for Android Program monitoring, OBS controls, background effects, local masters, FFmpeg recovery, scene suggestions and the floating Windows monitor. Select the OBS feature during MSI setup. Enable sharing before pairing to grant Studio access.
+
 ## Try the development build
 
 1. Use Windows 11 x64 build 26100 or newer with the .NET 10 Desktop Runtime, Visual C++ x64 runtime and Edge WebView2 Runtime. Close OBS and calling apps. Double-click LensBridge-Setup-x64.msi, accept the license, leave Virtual camera selected and optionally enable OBS Studio input for OBS 33.0.3 x64. Choose Install and approve elevation. Open LensBridge from Start. Remove the MSI through Settings → Apps → Installed apps using the same Windows account.
@@ -24,7 +28,7 @@ flowchart LR
 
 See [camera controls](docs/protocol.md), [OBS](docs/obs-plugin.md), [build instructions](docs/build-from-source.md), [performance](docs/performance.md) and [troubleshooting](docs/troubleshooting.md).
 
-The virtual camera outputs 1280×720 at 30 fps. OBS receives decoded dimensions. Capture requests do not guarantee encoder or network throughput. Start with 720p30. Multi-phone, saved pairing, discovery, automatic reconnection and advanced effects remain open.
+The virtual camera outputs 1280×720 at 30 fps. OBS receives decoded dimensions. Capture requests do not guarantee encoder or network throughput. Start with 720p30. Multi-phone, saved pairing, discovery and automatic reconnection remain open.
 
 ## Contributing
 
