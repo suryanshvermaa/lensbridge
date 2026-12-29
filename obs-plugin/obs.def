@@ -10,3 +10,8 @@ obs_properties_add_int
 obs_data_get_bool
 obs_data_get_int
 os_gettime_ns
+obs_get_video_info
+obs_add_raw_video_callback2
+obs_remove_raw_video_callback
+obs_add_raw_audio_callback
+obs_remove_raw_audio_callback

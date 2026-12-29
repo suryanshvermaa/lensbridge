@@ -7,6 +7,7 @@
 #include <memory>
 #include <chrono>
 OBS_DECLARE_MODULE()
+#include "program.hpp"
 
 namespace {
 class Source {
