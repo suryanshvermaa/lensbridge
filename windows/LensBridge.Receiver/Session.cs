@@ -29,6 +29,13 @@ sealed class Session:IDisposable
 #endif
     readonly CoreWebView2SharedBuffer buffer;
     readonly ProgramFeed feed=new();
+    [StructLayout(LayoutKind.Sequential)]struct InputTime{public uint size,tick;}
+    [DllImport("user32")]static extern bool GetLastInputInfo(ref InputTime info);
+    [DllImport("kernel32")]static extern uint GetTickCount();
+    static uint Idle(){
+        InputTime info=new(){size=8};
+        return GetLastInputInfo(ref info)?unchecked(GetTickCount()-info.tick):uint.MaxValue;
+    }
     CoreWebView2SharedBuffer? monitor;
     public bool StudioEnabled {get;set;}
     public string ObsPassword {get;set;}="";
@@ -102,7 +109,7 @@ sealed class Session:IDisposable
 #else
                     Marshal.Copy(feed.Pixels,0,monitor.Buffer,feed.Width*feed.Height*4);
 #endif
-                    Send(new{type="program",w=feed.Width,h=feed.Height,left=feed.Left,right=feed.Right});
+                    Send(new{type="program",w=feed.Width,h=feed.Height,left=feed.Left,right=feed.Right,idle=Idle()});
                 }else Send(new{type="program",w=0,live=feed.Fresh});
                 break;
             case "ready":ready.TrySetResult(true);status("Receiver ready");break;

@@ -4,6 +4,7 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||0))
 class StudioLink{
  constructor(conn,password){
   this.effects=new Effects(this)
+  this.director=new Director(this)
   this.canvas=document.createElement('canvas')
   this.canvas.width=640;this.canvas.height=360
   this.ctx=this.canvas.getContext('2d',{alpha:false})
@@ -31,6 +32,7 @@ class StudioLink{
    dc.send(JSON.stringify(this.state))
  }
  frame(m){
+  if(m.idle!=null)this.idle=m.idle
   if(!this.poll)return
   if(m.w && programBytes){
    const src=new Uint32Array(programBytes,0,m.w*m.h)
@@ -100,6 +102,7 @@ class StudioLink{
    const [scenes,rec,inputs]=await Promise.all([this.call('GetSceneList'),this.call('GetRecordStatus'),this.call('GetInputList')])
    const mics=inputs.inputs.filter(x=>/wasapi_input_capture|lensbridge_input|asio_input/.test(x.inputKind)).slice(0,12)
    const levels=await Promise.all(mics.map(async x=>({name:x.inputName,muted:(await this.call('GetInputMute',{inputName:x.inputName})).inputMuted})))
+   this.director.sceneChanged(scenes.currentProgramSceneName)
    Object.assign(this.state,{recording:rec.outputActive,paused:rec.outputPaused,elapsed:rec.outputDuration,
     scenes:scenes.scenes.slice(0,60).map(x=>x.sceneName),scene:scenes.currentProgramSceneName,mics:levels})
   }catch(e){this.state.message=e.message}finally{this.updating=false}
@@ -125,6 +128,8 @@ class StudioLink{
   await this.call('SetSceneItemTransform',{sceneName,sceneItemId:item.sceneItemId,sceneItemTransform:next})
  }
  command(m){
+  if(m.action==='director'){this.director.configure(m);return}
+  if(m.action==='scene'&&!m.automatic)this.director.override()
   if(m.action==='background'){this.effects.configure(m);return}
   if(m.action==='asset'){this.effects.asset(m);return}
   if(this.queued>=6)return

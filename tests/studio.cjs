@@ -26,3 +26,23 @@ test('Transform only an unlocked LensBridge source, in canvas coordinates',async
  item.sceneItemLocked=true
  await assert.rejects(link.transform({fit:true}),/Unlock/)
 })
+test('Director requires dwell, honors manual hold and never switches in Suggest',()=>{
+ const testScope={clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),performance:{now:()=>4000}}
+ vm.runInNewContext(fs.readFileSync('windows/LensBridge.Desktop/director.js','utf8')+';globalThis.D=Director',testScope)
+ const actions=[]
+ const link={effects:{},ready:true,state:{scenes:['Privacy'],scene:'Face'},command:m=>actions.push(m)}
+ const director=new testScope.D(link)
+ const data={mask:new Float32Array(256),landmarks:[]}
+ for(const mode of ['Suggest','Automatic']){
+  director.configure({mode,threshold:.8,cooldown:6,rules:{Away:'Privacy'}})
+  director.sample(data,1000);director.sample(data,1500)
+  assert.equal(actions.length,0)
+  director.sample(data,3500)
+  assert.equal(link.state.suggestion,'Privacy')
+  assert.equal(actions.length,mode==='Suggest'?0:1)
+ }
+ director.override();director.sample(data,5000);director.sample(data,8000)
+ assert.equal(actions.length,1)
+ director.configure({mode:'Manual'})
+ assert.equal(link.effects.observe,null)
+})

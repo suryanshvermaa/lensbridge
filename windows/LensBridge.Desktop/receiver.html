@@ -7,6 +7,7 @@ video,span{grid-area:1/1}video{width:100vw;height:100vh;object-fit:contain}
 </style>
 <span id="hint">Waiting for camera</span><video muted playsinline autoplay></video>
 <script src="effects.js"></script>
+<script src="director.js"></script>
 <script src="studio.js"></script>
 <script>
 const host=chrome.webview, video=document.querySelector('video'), hint=document.querySelector('span')
@@ -73,6 +74,7 @@ async function offer(options={}){
    processor.onaudioprocess=e=>{
     if(!memory || !pc || pc.connectionState!=='connected')return
     const chunk=e.inputBuffer.getChannelData(0)
+    if(studio && chunk.some(x=>Math.abs(x)>.035))studio.voice=performance.now()
     const raw=new Uint8Array(chunk.buffer,chunk.byteOffset,chunk.byteLength)
     send('pcm',{bytes:btoa(String.fromCharCode(...raw))})
    }
