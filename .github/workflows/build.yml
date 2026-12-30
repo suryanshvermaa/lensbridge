@@ -3,10 +3,23 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/studio.cjs
   windows:
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -17,11 +30,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
+          if-no-files-found: error
           path: out/
   android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
@@ -35,4 +51,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android-debug
+          if-no-files-found: error
           path: android/app/build/outputs/apk/debug/
