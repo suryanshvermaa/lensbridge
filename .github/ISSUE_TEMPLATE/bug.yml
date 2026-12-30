@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a reproducible LensBridge problem
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues follow SECURITY.md privately. Remove QR codes, addresses, device IDs, passwords, SDP and personal footage before posting.
+  - type: input
+    id: environment
+    attributes:
+      label: LensBridge version or commit and relevant platform versions
+      placeholder: Android 15, Windows 11 build 26100, OBS 33.0.3, phone hotspot
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include camera orientation, connection type and install method when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect and what happened instead?
+      description: Include the exact status or sanitized error and how often it happens.
+    validations:
+      required: true

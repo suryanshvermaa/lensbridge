@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest a change to the camera or production workflow
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe your workflow and any current workaround. Omit private data.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: How should LensBridge behave?
+      description: Give an example and explain how you would check that it works.
+    validations:
+      required: true
