@@ -1,6 +1,8 @@
 <p align="center"><img src="assets/lensbridge.png" width="104" height="104" alt="LensBridge icon"></p>
 <h1 align="center">LensBridge</h1>
 
+<p align="center"><a href="CONTRIBUTING.md">Contribute</a> · <a href="docs/build-from-source.md">Build from source</a> · <a href="LICENSE">GPL-2.0-or-later</a></p>
+
 An experimental, local Android webcam pipeline for Windows 11 and OBS Studio. No account or cloud service is required. One phone per desktop session. **Hardware acceptance is open.** See [verification](PROGRESS.md) and the [compatibility matrix](docs/compatibility.md).
 
 ```mermaid
@@ -34,6 +36,8 @@ The virtual camera outputs 1280×720 at 30 fps. OBS receives decoded dimensions.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). GPL-2.0-or-later. Retain [third-party notices](THIRD_PARTY_NOTICES.md).
+New contributors can run the Studio tests with Node.js 22+ from the repository root using `node --test tests/studio.cjs`. No camera or OBS installation is needed. See the [contributor guide](CONTRIBUTING.md) for first tasks, component checks and pull requests.
+
+Follow the [code of conduct](CODE_OF_CONDUCT.md) and [report security issues privately](SECURITY.md). LensBridge uses [GPL-2.0-or-later](LICENSE). Retain [third-party notices](THIRD_PARTY_NOTICES.md).
 
 
