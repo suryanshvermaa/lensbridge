@@ -7,6 +7,14 @@
 <p align="center"><strong>Turn your Android phone into a webcam for Windows and OBS.</strong></p>
 
 <p align="center">
+  <a href="https://github.com/suryanshvermaa/lensbridge/releases/latest/download/LensBridge-Setup-x64.msi"><img src="https://img.shields.io/badge/Windows_Installer-MSI-0969da?style=for-the-badge" alt="Download Windows installer (MSI, x64)"></a>
+  <a href="https://github.com/suryanshvermaa/lensbridge/releases/latest/download/LensBridge-debug.apk"><img src="https://img.shields.io/badge/Android-APK-16794c?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Android app (debug APK, ARM64)"></a>
+  <a href="https://github.com/suryanshvermaa/lensbridge/releases/latest/download/LensBridge-OBS-33-x64.zip"><img src="https://img.shields.io/badge/OBS_Plugin-ZIP-6842b5?style=for-the-badge&amp;logo=obsstudio&amp;logoColor=white" alt="Download OBS Studio 33 plugin (ZIP, x64)"></a>
+</p>
+
+Install the **Windows MSI** on your PC and the **Android APK** on your phone. The MSI includes the optional OBS plugin. Use the **OBS ZIP** for manual installation only.
+
+<p align="center">
   <a href="https://github.com/suryanshvermaa/lensbridge/releases">Releases</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#with-obs">With OBS</a> ·
@@ -32,7 +40,7 @@ flowchart TD
 
 | Step | What to do |
 | --- | --- |
-| **1. Install** | Run **LensBridge-Setup-x64.msi** on the PC. Keep **Virtual camera** selected and add **OBS Studio input** if you use OBS. Install **LensBridge-debug.apk** on your phone. If the Releases page has no installer or APK, use the [build guide](docs/build-from-source.md). |
+| **1. Install** | Run **LensBridge-Setup-x64.msi** on the PC. Keep **Virtual camera** selected and add **OBS Studio input** if you use OBS. Install **LensBridge-debug.apk** on your phone. The APK uses a debug signing key. Back up local recordings before uninstalling an older build. |
 | **2. Connect** | Use the same private Wi-Fi, connect the PC to your phone hotspot, or use USB tethering. Open LensBridge on Windows and select the matching network adapter. |
 | **3. Pair** | Click **Pair phone** on Windows. Tap **Scan QR code** on Android, scan within two minutes, then choose a lens and tap **Stream**. Approve the phone on your PC. |
 | **4. Go live** | Check that the preview moves on Windows. In your video app, select **LensBridge Camera**. In OBS, add **LensBridge Camera** from the Sources menu. |
